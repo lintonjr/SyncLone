@@ -159,3 +159,8 @@ backend/data/
 *.png
 !frontend/public/*.png
 !frontend/src/**/*.png
+
+# Hotsite Joga Junto: prints do Instagram usados só como referência de design.
+jogajunto/references/
+# o logo do hotsite é produto, não screenshot avulso — escapa do *.png acima
+!jogajunto/assets/img/*.png
