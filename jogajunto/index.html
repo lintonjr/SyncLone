@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joga Junto — O grande encontro de jogos analógicos de Manaus</title>
+<meta name="description" content="18 e 19 de dezembro, das 14h às 22h, no Manaus Plaza Shopping (Piso L2). Torneios de TCG, jogos de tabuleiro, RPG, xadrez, swordplay e mais. Menos telas, mais encontros.">
+<meta name="theme-color" content="#5b1d8f">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Joga Junto — 18 e 19 de dezembro em Manaus">
+<meta property="og:description" content="Torneios de TCG, tabuleiro, RPG e muito mais. Manaus Plaza Shopping, Piso L2. Menos telas, mais encontros.">
+<meta property="og:image" content="assets/img/og-jogajunto.jpg">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/favicon.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<!-- ============================ HERO ============================ -->
+<header class="hero bg-roxo">
+  <svg class="raios raios--esq" viewBox="0 0 80 70" aria-hidden="true">
+    <g fill="none" stroke="#ffc72c" stroke-width="9" stroke-linecap="round">
+      <path d="M12 12 L26 40"/><path d="M38 6 L42 38"/><path d="M66 14 L50 40"/>
+    </g>
+  </svg>
+  <svg class="raios raios--dir" viewBox="0 0 80 70" aria-hidden="true">
+    <g fill="none" stroke="#ffc72c" stroke-width="9" stroke-linecap="round">
+      <path d="M12 12 L26 40"/><path d="M38 6 L42 38"/><path d="M66 14 L50 40"/>
+    </g>
+  </svg>
+
+  <div class="wrap">
+    <img class="hero__logo" src="assets/img/logo-jogajunto.png"
+         alt="Joga Junto" width="409" height="305" fetchpriority="high">
+
+    <h1>O grande encontro de <span class="amarelo">jogos analógicos</span> de Manaus</h1>
+
+    <p class="hero__quando" id="hero-quando">18 e 19 de dezembro · 14h às 22h</p>
+    <p class="hero__onde" id="hero-onde">Manaus Plaza Shopping · Piso L2</p>
+
+    <div class="hero__cta">
+      <a class="btn" href="#inscricao">Garantir minha vaga</a>
+      <a class="btn btn-branco" href="#torneios">Ver os torneios</a>
+    </div>
+
+    <p><span class="hero__slogan" id="hero-slogan">Menos telas, mais encontros.</span></p>
+  </div>
+</header>
+
+<div class="faixa"></div>
+
+<main id="conteudo">
+
+  <!-- ========================= SOBRE ========================= -->
+  <section class="bg-creme">
+    <div class="wrap sec-topo">
+      <h2>A rodada não acabava cedo.<br>O celular ficava <span class="marca">longe</span>.</h2>
+      <p>Tem coisa que nenhuma tecnologia consegue substituir: a diversão de estar entre amigos,
+         as risadas e as histórias que nascem de uma boa partida.</p>
+      <p>Em dezembro, a gente devolve a mesa para você — dois dias de jogo, para quem já joga
+         e para quem quer aprender.</p>
+    </div>
+  </section>
+
+  <div class="faixa"></div>
+
+  <!-- ======================== TORNEIOS ======================== -->
+  <section class="bg-roxo" id="torneios">
+    <div class="wrap">
+      <div class="sec-topo">
+        <h2>Torneios de TCG</h2>
+        <p><span class="pilula">Inscrição pelo site</span></p>
+      </div>
+      <div class="grid grid-3" id="lista-torneios">
+        <!-- preenchido por main.js a partir de conteudo.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== SIDE EVENTS ======================= -->
+  <section class="bg-amarelo" id="side-events">
+    <div class="wrap">
+      <div class="sec-topo">
+        <h2>Side events de Pokémon</h2>
+        <p>Partidas extras ao longo dos dois dias, além do torneio principal.</p>
+      </div>
+      <div class="grid grid-3" id="lista-sides"></div>
+    </div>
+  </section>
+
+  <div class="faixa"></div>
+
+  <!-- ======================== ATRAÇÕES ======================== -->
+  <section class="bg-creme" id="atracoes">
+    <div class="wrap">
+      <div class="sec-topo">
+        <h2>Atrações</h2>
+        <p><span class="pilula">Para quem já joga e para quem quer aprender</span></p>
+      </div>
+      <div class="grid grid-2" id="lista-atracoes"></div>
+    </div>
+  </section>
+
+  <!-- ========================= LOJAS ========================== -->
+  <section class="bg-roxo" id="lojas">
+    <div class="wrap">
+      <div class="sec-topo">
+        <h2>Lojas parceiras</h2>
+        <p>Três lojas de Manaus levando produtos, demonstrações e atividades para o evento.</p>
+      </div>
+      <div class="grid grid-3" id="lista-lojas"></div>
+    </div>
+  </section>
+
+  <!-- ======================== COMIDAS ========================= -->
+  <section class="bg-creme" id="comidas">
+    <div class="wrap">
+      <div class="sec-topo">
+        <h2>Para comer</h2>
+        <p>Ninguém joga bem de barriga vazia. Parceiros sendo confirmados.</p>
+      </div>
+      <div class="grid grid-3" id="lista-comidas"></div>
+    </div>
+  </section>
+
+  <div class="faixa"></div>
+
+  <!-- ======================= INSCRIÇÃO ======================== -->
+  <section class="bg-roxo" id="inscricao">
+    <div class="wrap">
+      <div class="sec-topo">
+        <h2>Inscrição nos torneios</h2>
+        <p>Preencha uma vez e escolha todos os torneios que quiser disputar.</p>
+      </div>
+
+      <form class="form card" id="form-inscricao" novalidate>
+        <div class="aviso aviso--erro" id="aviso-erro" role="alert" hidden></div>
+        <div class="aviso aviso--ok" id="aviso-ok" role="status" hidden></div>
+
+        <div class="campo">
+          <label for="nome">Nome completo *</label>
+          <input type="text" id="nome" name="nome" autocomplete="name" required maxlength="120">
+        </div>
+
+        <div class="campo">
+          <label for="whatsapp">WhatsApp *</label>
+          <input type="tel" id="whatsapp" name="whatsapp" autocomplete="tel"
+                 inputmode="tel" placeholder="(92) 90000-0000" required maxlength="20">
+          <p class="dica">É por aqui que a organização fala com você no dia do evento.</p>
+        </div>
+
+        <div class="campo">
+          <label for="email">E-mail *</label>
+          <input type="email" id="email" name="email" autocomplete="email" required maxlength="120">
+        </div>
+
+        <div class="campo">
+          <label for="nascimento">Data de nascimento *</label>
+          <input type="date" id="nascimento" name="nascimento" required>
+        </div>
+
+        <div class="campo" id="campo-responsavel" hidden>
+          <label for="responsavel">Nome do responsável *</label>
+          <input type="text" id="responsavel" name="responsavel" maxlength="120">
+          <p class="dica">Menores de 18 anos só participam acompanhados de um responsável.</p>
+        </div>
+
+        <fieldset class="grupo">
+          <legend>Quais torneios você quer disputar? *</legend>
+          <div class="opcoes" id="opcoes-torneios"></div>
+        </fieldset>
+
+        <div class="campo">
+          <label for="playerId">ID de jogador <span style="font-weight:400;opacity:.7">(opcional)</span></label>
+          <input type="text" id="playerId" name="playerId" maxlength="60"
+                 placeholder="Pokémon Player ID, Konami ID…">
+          <p class="dica">Se você não tem ou não lembra, deixe em branco — a gente resolve no credenciamento.</p>
+        </div>
+
+        <!-- isca anti-robô: humano nunca vê, logo nunca preenche -->
+        <div class="mel" aria-hidden="true">
+          <label for="sobrenome">Não preencha este campo</label>
+          <input type="text" id="sobrenome" name="sobrenome" tabindex="-1" autocomplete="off">
+        </div>
+
+        <fieldset class="grupo">
+          <legend class="sr-only">Autorização</legend>
+          <label class="opcao">
+            <input type="checkbox" id="aceite" name="aceite" required>
+            <span>Li e aceito o regulamento dos torneios e autorizo o uso da minha imagem
+                  em fotos e vídeos do evento. *</span>
+          </label>
+        </fieldset>
+
+        <button class="btn" type="submit" id="btn-enviar">Confirmar inscrição</button>
+        <p class="dica">* campos obrigatórios</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ====================== COMO CHEGAR ======================= -->
+  <section class="bg-creme" id="local">
+    <div class="wrap sec-topo">
+      <h2>Como chegar</h2>
+      <p id="local-endereco">Av. Djalma Batista, 2100 — Manaus Plaza Shopping, L2, Manaus/AM</p>
+      <p id="local-quando">18 e 19 de dezembro · 14h às 22h</p>
+      <p><a class="btn btn-sm" id="local-mapa" href="#" target="_blank" rel="noopener">Abrir no mapa</a></p>
+    </div>
+  </section>
+
+</main>
+
+<div class="faixa"></div>
+
+<footer class="bg-roxo">
+  <div class="wrap">
+    <img src="assets/img/logo-jogajunto.png" alt="Joga Junto" width="409" height="305" loading="lazy">
+    <p><a id="rodape-insta" href="https://instagram.com/jogajunto.manaus" target="_blank" rel="noopener">@jogajunto.manaus</a></p>
+    <p style="opacity:.75;font-size:.92rem">Menos telas, mais encontros.</p>
+  </div>
+</footer>
+
+<script src="conteudo.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
