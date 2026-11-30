@@ -64,6 +64,7 @@ test('hotsite: o CSP libera exatamente o que a página usa, e nada mais', () => 
   // e o que não pode
   assert.match(valor, /default-src 'none'/);
   assert.match(valor, /frame-ancestors 'none'/);
+  assert.match(valor, /form-action 'none'/, 'submit nativo não pode sair da página');
   assert.doesNotMatch(valor, /script-src[^;]*unsafe-inline/, 'script inline não é usado pela página');
 });
 

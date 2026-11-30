@@ -31,6 +31,8 @@ const CSP = [
   "img-src 'self' data:",
   "connect-src https://script.google.com https://script.googleusercontent.com",
   "base-uri 'none'",
+  // o envio é por fetch; nenhum submit nativo deve sair daqui
+  "form-action 'none'",
   "frame-ancestors 'none'",
 ].join('; ');
 

