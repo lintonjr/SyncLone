@@ -4,6 +4,7 @@ import { AppStack } from './app-stack';
 import { ManaSyncConfig } from './config';
 import { DataStack } from './data-stack';
 import { EdgeStack } from './edge-stack';
+import { HotsiteStack } from './hotsite-stack';
 import { MigrationStack } from './migration-stack';
 import { NetworkStack } from './network-stack';
 
@@ -13,6 +14,8 @@ export interface StacksManaSync {
   migracao: MigrationStack;
   borda: EdgeStack;
   aplicacao: AppStack;
+  /** Só existe quando o certificado do hotsite já foi emitido (config.hotsite). */
+  hotsite?: HotsiteStack;
 }
 
 /**
@@ -74,10 +77,22 @@ export function montar(app: App, config: ManaSyncConfig): StacksManaSync {
     segredoOrigem: borda.segredoOrigem,
   });
 
+  // Independente das outras: não compartilha bucket nem distribuição com a SPA,
+  // então publicar o hotsite nunca pode derrubar o aplicativo.
+  const hotsite = config.hotsite
+    ? new HotsiteStack(app, 'JogaJuntoHotsite', {
+        env,
+        description: 'Joga Junto: S3, CloudFront e Route 53 do hotsite do evento',
+        config,
+        domainName: config.hotsite.domainName,
+        certificateArn: config.hotsite.certificateArn,
+      })
+    : undefined;
+
   Tags.of(app).add('projeto', 'manasync');
   Tags.of(app).add('ambiente', config.env);
 
   // Achado do AwsSolutions sem reconhecimento (lib/nag.ts) faz o synth falhar.
   Validations.of(app).addPlugins(new AwsSolutionsChecks(app, { verbose: true }));
-  return { rede, dados, migracao, borda, aplicacao };
+  return { rede, dados, migracao, borda, aplicacao, ...(hotsite ? { hotsite } : {}) };
 }

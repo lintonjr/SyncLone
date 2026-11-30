@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Certificado do CloudFront, em us-east-1 (PLANO §1.2).
 #
-#   scripts/certificado.sh            emite (ou reaproveita), valida por DNS e espera
-#   scripts/certificado.sh --gravar   também grava o ARN no infra/cdk.context.json
-#                                     (fora do git: o ARN leva o ID da conta)
+#   scripts/certificado.sh             emite (ou reaproveita), valida por DNS e espera
+#   scripts/certificado.sh --gravar    também grava o ARN no infra/cdk.context.json
+#                                      (fora do git: o ARN leva o ID da conta)
+#   scripts/certificado.sh --hotsite   o mesmo, para jogajunto.<zona> (hotsite do evento)
+#
+# Um certificado por domínio, não um com os dois nomes: assim emitir (ou errar) o
+# do hotsite nunca toca no certificado que serve o aplicativo em produção.
 #
 # Fora do CDK porque, nesta conta, o CDK não pode criar recurso em us-east-1 — e
 # o CloudFront só lê certificado de lá. A renovação é automática enquanto o CNAME
@@ -13,15 +17,22 @@ set -euo pipefail
 . "$(dirname "$0")/aws-env.sh"
 
 GRAVAR=0
+CHAVE_DOMINIO=manasync:domainName
+CHAVE_ARN=manasync:certificateArn
+QUAL="do site"
 for arg in "$@"; do
   case "$arg" in
     --gravar) GRAVAR=1 ;;
+    --hotsite)
+      CHAVE_DOMINIO=manasync:hotsiteDomainName
+      CHAVE_ARN=manasync:hotsiteCertificateArn
+      QUAL="do hotsite" ;;
     *) falha "argumento desconhecido: $arg" ;;
   esac
 done
 
 MANASYNC_PULAR_DOCKER=1 preparar_ambiente
-DOMINIO="$(contexto_preenchido manasync:domainName 'domínio do site')"
+DOMINIO="$(contexto_preenchido "$CHAVE_DOMINIO" "domínio $QUAL")"
 NOME_ZONA="$(contexto_preenchido manasync:zoneName 'zona do domínio')"
 ZONA="$(contexto_preenchido manasync:hostedZoneId 'rode scripts/zona.sh --gravar')"
 ACM=(--region us-east-1)
@@ -73,7 +84,7 @@ aws_ acm wait certificate-validated "${ACM[@]}" --certificate-arn "$ARN" ||
 ok "certificado emitido"
 
 if [ "$GRAVAR" = "1" ]; then
-  gravar_contexto manasync:certificateArn "$ARN" local
+  gravar_contexto "$CHAVE_ARN" "$ARN" local
 else
   printf '%s\n' "$ARN"
 fi

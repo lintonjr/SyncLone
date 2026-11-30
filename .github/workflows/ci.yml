@@ -136,7 +136,7 @@ jobs:
         with:
           node-version: '24'   # aws-env.sh exige Node 24
       - name: shellcheck
-        run: shellcheck -x -S style scripts/lib/comum.sh scripts/aws-env.sh scripts/zona.sh scripts/certificado.sh scripts/migrar.sh scripts/publicar-spa.sh scripts/deploy.sh scripts/fumaca.sh scripts/regressao-lib.sh scripts/regressao.sh
+        run: shellcheck -x -S style scripts/lib/comum.sh scripts/aws-env.sh scripts/zona.sh scripts/certificado.sh scripts/migrar.sh scripts/publicar-spa.sh scripts/publicar-hotsite.sh scripts/deploy.sh scripts/fumaca.sh scripts/regressao-lib.sh scripts/regressao.sh
       - name: Testes
         run: node --test 'scripts/test/*.test.js'
 

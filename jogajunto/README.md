@@ -101,8 +101,34 @@ e a isca anti-robô.
 
 ## Publicar
 
-A pasta é estática: sobe em qualquer lugar (S3 + CloudFront, Hostgator, ou uma
-rota do próprio ManaSync). Não precisa de Node nem de banco no servidor.
+O hotsite vai para **jogajunto.mercadiastore.online**, em S3 + CloudFront
+próprios — bucket e distribuição separados dos do ManaSync, para que publicar um
+nunca derrube o outro.
+
+Na primeira vez, duas etapas que só se fazem uma vez:
+
+```bash
+. scripts/aws-env.sh                       # na raiz do repositório
+scripts/certificado.sh --hotsite --gravar  # certificado em us-east-1 + CNAME de validação
+scripts/deploy.sh                          # cria a stack JogaJuntoHotsite
+```
+
+O ARN do certificado é gravado em `infra/cdk.context.json`, fora do git: ele
+carrega o ID da conta e este repositório é público. Enquanto esse ARN não
+existir, a stack do hotsite simplesmente não é montada e o deploy do ManaSync
+segue normalmente.
+
+Depois disso, cada atualização da página é só:
+
+```bash
+scripts/publicar-hotsite.sh
+```
+
+Sem build: a pasta já é o que vai para o ar. Sobem `index.html`, `conteudo.js` e
+`assets/`; ficam de fora as referências de design, o `apps-script/` (que roda na
+conta Google, não na AWS) e este README. O script avisa se o
+`ENDPOINT_INSCRICAO` ainda estiver vazio — a página subiria bonita e ninguém
+conseguiria se inscrever.
 
 ## Privacidade
 

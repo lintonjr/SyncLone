@@ -62,9 +62,53 @@ export interface ManaSyncConfig {
    * (PLANO D2), que já é exigida antes de abrir ao público.
    */
   readonly backupDias: number;
+  /**
+   * O hotsite do Joga Junto, em `jogajunto.<zona>`. Opcional de propósito: sem o
+   * certificado dele (us-east-1, `scripts/certificado.sh --hotsite`) a stack não é
+   * montada, e o deploy do ManaSync não passa a depender de um evento de dois dias.
+   */
+  readonly hotsite?: HotsiteConfig;
+}
+
+export interface HotsiteConfig {
+  readonly domainName: string;
+  readonly certificateArn: string;
 }
 
 type Contexto = (chave: string) => unknown;
+
+/** O CloudFront só lê certificado de us-east-1, e só da própria conta. */
+function certificadoDaBorda(arn: string, conta: string, chave: string): string {
+  if (!arn.startsWith(`arn:aws:acm:us-east-1:${conta}:certificate/`)) {
+    throw new Error(
+      `${chave} precisa ser um certificado ACM de us-east-1 da conta do projeto ` +
+        '(o CloudFront só lê certificado de lá).'
+    );
+  }
+  return arn;
+}
+
+/**
+ * O hotsite só existe quando o certificado dele já foi emitido. Sem a chave, a
+ * stack não é montada — e não com um erro, porque o ManaSync não depende dela.
+ */
+function lerHotsite(ctx: Contexto, conta: string, zoneName: string): HotsiteConfig | undefined {
+  const arn = ctx('manasync:hotsiteCertificateArn');
+  if (arn === undefined || arn === '') return undefined;
+
+  const domainName = texto(ctx, 'manasync:hotsiteDomainName').toLowerCase();
+  if (!domainName.endsWith(`.${zoneName}`)) {
+    throw new Error(`manasync:hotsiteDomainName (${domainName}) precisa estar dentro da zona ${zoneName}.`);
+  }
+  return {
+    domainName,
+    certificateArn: certificadoDaBorda(
+      texto(ctx, 'manasync:hotsiteCertificateArn'),
+      conta,
+      'manasync:hotsiteCertificateArn'
+    ),
+  };
+}
 
 function texto(ctx: Contexto, chave: string): string {
   const valor = ctx(chave);
@@ -138,14 +182,7 @@ export function lerConfig(ctx: Contexto, contas: Contas): ManaSyncConfig {
         '(grava no infra/cdk.context.json, fora do git, porque o ARN leva o ID da conta).'
     );
   }
-  const certificateArn = texto(ctx, 'manasync:certificateArn');
-  const prefixoCert = `arn:aws:acm:us-east-1:${conta}:certificate/`;
-  if (!certificateArn.startsWith(prefixoCert)) {
-    throw new Error(
-      'manasync:certificateArn precisa ser um certificado ACM de us-east-1 da conta do projeto ' +
-        '(o CloudFront só lê certificado de lá).'
-    );
-  }
+  const certificateArn = certificadoDaBorda(texto(ctx, 'manasync:certificateArn'), conta, 'manasync:certificateArn');
 
   const adminEmail = texto(ctx, 'manasync:adminEmail').toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) {
@@ -173,6 +210,7 @@ export function lerConfig(ctx: Contexto, contas: Contas): ManaSyncConfig {
     rotacaoOrigem: booleano(ctx, 'manasync:rotacaoOrigem'),
     versaoSegredoOrigem: versao(ctx, 'manasync:versaoSegredoOrigem'),
     backupDias: dias(ctx, 'manasync:backupDias', TAMANHOS.rds.backupDays),
+    hotsite: lerHotsite(ctx, conta, zoneName),
   };
 }
 

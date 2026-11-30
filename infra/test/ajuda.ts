@@ -13,6 +13,8 @@ export const CONTEXTO_TESTE: Record<string, unknown> = {
   'manasync:zoneName': 'mercadiastore.online',
   'manasync:hostedZoneId': 'Z0TESTE00000000',
   'manasync:certificateArn': `arn:aws:acm:us-east-1:${CONTA_TESTE}:certificate/00000000-0000-4000-8000-000000000000`,
+  'manasync:hotsiteDomainName': 'jogajunto.mercadiastore.online',
+  'manasync:hotsiteCertificateArn': `arn:aws:acm:us-east-1:${CONTA_TESTE}:certificate/11111111-1111-4111-8111-111111111111`,
   'manasync:adminEmail': 'dono@exemplo.com',
   'manasync:env': 'prod',
 };
@@ -20,7 +22,7 @@ export const CONTEXTO_TESTE: Record<string, unknown> = {
 export interface Montagem {
   app: App;
   stacks: StacksManaSync;
-  tpl: { rede: Template; dados: Template; migracao: Template; borda: Template; app: Template };
+  tpl: { rede: Template; dados: Template; migracao: Template; borda: Template; app: Template; hotsite?: Template };
 }
 
 /**
@@ -40,6 +42,8 @@ export function montarTeste(extra: Record<string, unknown> = {}): Montagem {
       migracao: Template.fromStack(stacks.migracao),
       borda: Template.fromStack(stacks.borda),
       app: Template.fromStack(stacks.aplicacao),
+      // omitida, e não undefined: regiao.test.ts varre Object.entries(tpl)
+      ...(stacks.hotsite ? { hotsite: Template.fromStack(stacks.hotsite) } : {}),
     },
   };
 }

@@ -32,6 +32,10 @@ test('nag: o plugin está ativo — um SG aberto ao mundo faz o synth falhar', (
  * lado do código, em `reconhecer(...)`.
  */
 const APROVADOS = [
+  'JogaJuntoHotsite/Distribuicao AwsSolutions-CFR1',
+  'JogaJuntoHotsite/Distribuicao AwsSolutions-CFR2',
+  'JogaJuntoHotsite/Distribuicao AwsSolutions-CFR3',
+  'JogaJuntoHotsite/Site AwsSolutions-S1',
   'ManaSyncApp/PapelAtualizadorDns AwsSolutions-IAM5[Resource::*]',
   'ManaSyncApp/SegredoJwt AwsSolutions-SMG4',
   'ManaSyncApp/TaskDef AwsSolutions-ECS2',
