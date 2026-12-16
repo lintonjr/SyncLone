@@ -120,7 +120,7 @@
           </span>
           <span class="valor">
             @if (os.valor_bruto) {
-              {{ i18n.t('avaliacoes.grossShort', { valor: os.valor_bruto }) }}
+              {{ os.valor_bruto | moeda }}
             } @else {
               —
             }

@@ -65,8 +65,8 @@ describe('AvaliacaoPublicaComponent', () => {
 
     expect(html.textContent).toContain('Marina');
     expect(html.textContent).toContain('92 99999-0000');
-    expect(html.textContent).toContain('180.00');
-    expect(html.textContent).toContain('150.00');
+    expect(html.textContent).toContain('R$ 180,00');
+    expect(html.textContent).toContain('R$ 150,00');
     expect(html.textContent).toContain('400 commons');
   });
 

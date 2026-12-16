@@ -5,6 +5,7 @@ const db = require('../db');
 const auth = require('../middleware/auth');
 const requireAvaliador = require('../middleware/requireAvaliador');
 const requireAdmin = require('../middleware/requireAdmin');
+const { formatarMoeda } = require('../lib/moeda');
 const validate = require('../middleware/validate');
 const schemas = require('../schemas');
 const { HttpError, asyncHandler } = require('../lib/http');
@@ -301,10 +302,10 @@ router.post('/:id/avaliar', auth, requireAvaliador, validate(schemas.avaliarOS),
       // que aparece meses depois: "por que esta OS pagou 55%?".
       autor: req.user.id,
       motivo:
-        `R$ ${v.valor_bruto} · ${v.percentual_credito}% / ${v.percentual_pix}%` +
+        `${formatarMoeda(v.valor_bruto)} · ${v.percentual_credito}% / ${v.percentual_pix}%` +
         // O extra entra no histórico com a justificativa: um acréscimo sem
         // explicação é exatamente o que ninguém consegue defender meses depois.
-        (justificativa ? ` · extra R$ ${v.valor_extra} (${justificativa})` : ''),
+        (justificativa ? ` · extra ${formatarMoeda(v.valor_extra)} (${justificativa})` : ''),
     });
   });
 

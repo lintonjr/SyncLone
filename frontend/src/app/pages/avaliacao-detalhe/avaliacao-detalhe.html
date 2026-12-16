@@ -142,7 +142,7 @@
             </span>
             <small class="previa">
               @if (previaCredito()) {
-                {{ i18n.t('avaliacoes.currency', { valor: previaCredito() }) }}
+                {{ previaCredito() | moeda }}
               } @else {
                 &nbsp;
               }
@@ -165,7 +165,7 @@
             </span>
             <small class="previa">
               @if (previaPix()) {
-                {{ i18n.t('avaliacoes.currency', { valor: previaPix() }) }}
+                {{ previaPix() | moeda }}
               } @else {
                 &nbsp;
               }
@@ -221,7 +221,7 @@
           <div>
             <dt>{{ i18n.t('avaliacoes.grossValue') }}</dt>
             <dd class="numero">
-              {{ i18n.t('avaliacoes.currency', { valor: a.valor_bruto ?? '' }) }}
+              {{ a.valor_bruto | moeda }}
             </dd>
           </div>
           <!-- Com extra, a quebra mostra de onde vem o total: a parte do
@@ -230,20 +230,18 @@
             <div>
               <dt>{{ i18n.t('avaliacoes.credit', { pct: a.percentual_credito }) }}</dt>
               <dd class="numero parcela">
-                {{ i18n.t('avaliacoes.currency', { valor: baseCredito() }) }}
+                {{ baseCredito() | moeda }}
               </dd>
             </div>
             <div>
               <dt>{{ i18n.t('avaliacoes.pix', { pct: a.percentual_pix }) }}</dt>
               <dd class="numero parcela">
-                {{ i18n.t('avaliacoes.currency', { valor: basePix() }) }}
+                {{ basePix() | moeda }}
               </dd>
             </div>
             <div class="extra-linha">
               <dt>{{ i18n.t('avaliacoes.extra') }}</dt>
-              <dd class="numero parcela">
-                + {{ i18n.t('avaliacoes.currency', { valor: a.valor_extra ?? '' }) }}
-              </dd>
+              <dd class="numero parcela">+ {{ a.valor_extra | moeda }}</dd>
             </div>
             @if (a.justificativa_extra) {
               <div class="extra-motivo">
@@ -254,26 +252,26 @@
             <div class="total">
               <dt>{{ i18n.t('avaliacoes.totalCredit') }}</dt>
               <dd class="numero">
-                {{ i18n.t('avaliacoes.currency', { valor: a.valor_credito ?? '' }) }}
+                {{ a.valor_credito | moeda }}
               </dd>
             </div>
             <div class="total">
               <dt>{{ i18n.t('avaliacoes.totalPix') }}</dt>
               <dd class="numero">
-                {{ i18n.t('avaliacoes.currency', { valor: a.valor_pix ?? '' }) }}
+                {{ a.valor_pix | moeda }}
               </dd>
             </div>
           } @else {
             <div>
               <dt>{{ i18n.t('avaliacoes.credit', { pct: a.percentual_credito }) }}</dt>
               <dd class="numero">
-                {{ i18n.t('avaliacoes.currency', { valor: a.valor_credito ?? '' }) }}
+                {{ a.valor_credito | moeda }}
               </dd>
             </div>
             <div>
               <dt>{{ i18n.t('avaliacoes.pix', { pct: a.percentual_pix }) }}</dt>
               <dd class="numero">
-                {{ i18n.t('avaliacoes.currency', { valor: a.valor_pix ?? '' }) }}
+                {{ a.valor_pix | moeda }}
               </dd>
             </div>
           }
@@ -318,7 +316,7 @@
         <p class="dica">
           {{
             i18n.t(a.escolha === 'credito' ? 'avaliacoes.creditHelp' : 'avaliacoes.paymentHelp', {
-              valor: (a.escolha === 'credito' ? a.valor_credito : a.valor_pix) ?? '',
+              valor: (a.escolha === 'credito' ? a.valor_credito : a.valor_pix) | moeda,
             })
           }}
         </p>
@@ -423,7 +421,11 @@
           </div>
         } @else {
           <p class="dica">
-            {{ i18n.t(a.status === 'para_avaliar' ? 'avaliacoes.deleteBody' : 'avaliacoes.deleteBodySent') }}
+            {{
+              i18n.t(
+                a.status === 'para_avaliar' ? 'avaliacoes.deleteBody' : 'avaliacoes.deleteBodySent'
+              )
+            }}
           </p>
           <div class="campos">
             <label>

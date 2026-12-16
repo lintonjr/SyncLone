@@ -64,7 +64,10 @@ async function montar(os: Record<string, unknown> = umaOS(), papel = 'admin') {
   });
   TestBed.inject(I18nService).lang.set('pt-BR');
   TestBed.inject(AuthService).currentUser.set({
-    id: 'u1', display_name: 'Dona', email: 'dona@t.local', role: papel,
+    id: 'u1',
+    display_name: 'Dona',
+    email: 'dona@t.local',
+    role: papel,
   } as never);
   const http = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(AvaliacaoDetalheComponent);
@@ -105,7 +108,7 @@ describe('AvaliacaoDetalheComponent', () => {
     expect(pctCredito.value).toBe('60');
     expect(pctPix.value).toBe('50');
     const previas = [...html.querySelectorAll('.previa')].map((e) => e.textContent?.trim());
-    expect(previas).toEqual(['R$ 180.00', 'R$ 150.00']);
+    expect(previas).toEqual(['R$ 180,00', 'R$ 150,00']);
 
     botao(html, 'Concluir avaliação').click();
     const req = http.expectOne(`${environment.apiUrl}/avaliacoes/os1/avaliar`);
@@ -142,12 +145,10 @@ describe('AvaliacaoDetalheComponent', () => {
     fixture.detectChanges();
 
     const previas = [...html.querySelectorAll('.previa')].map((e) => e.textContent?.trim());
-    expect(previas).toEqual(['R$ 110.00', 'R$ 90.00']);
+    expect(previas).toEqual(['R$ 110,00', 'R$ 90,00']);
 
     botao(html, 'Concluir avaliação').click();
-    expect(
-      http.expectOne(`${environment.apiUrl}/avaliacoes/os1/avaliar`).request.body,
-    ).toEqual({
+    expect(http.expectOne(`${environment.apiUrl}/avaliacoes/os1/avaliar`).request.body).toEqual({
       link_avaliacao: 'https://planilha.local/os1',
       valor: '200',
       percentual_credito: 55,
@@ -182,10 +183,10 @@ describe('AvaliacaoDetalheComponent', () => {
   it('avaliada: mostra os dois valores e o link interno, separado do do cliente', async () => {
     const { html } = await montar(avaliada());
 
-    expect(html.textContent).toContain('180.00');
-    expect(html.textContent).toContain('150.00');
+    expect(html.textContent).toContain('R$ 180,00');
+    expect(html.textContent).toContain('R$ 150,00');
     // O valor bruto é da equipe; a página do cliente não o recebe.
-    expect(html.textContent).toContain('300.00');
+    expect(html.textContent).toContain('R$ 300,00');
     expect(html.querySelector('.interno')?.textContent).toContain('não aparece para o cliente');
   });
 
@@ -470,13 +471,15 @@ describe('AvaliacaoDetalheComponent', () => {
     set('#av-pct-credito', '70');
     set('#av-pct-pix', '56');
     fixture.detectChanges();
-    expect([...html.querySelectorAll('.percentuais .previa')].map((e) => e.textContent?.trim()))
-      .toEqual(['R$ 700.00', 'R$ 560.00']);
+    expect(
+      [...html.querySelectorAll('.percentuais .previa')].map((e) => e.textContent?.trim()),
+    ).toEqual(['R$ 700,00', 'R$ 560,00']);
 
     set('#av-extra', '50');
     fixture.detectChanges();
-    expect([...html.querySelectorAll('.percentuais .previa')].map((e) => e.textContent?.trim()))
-      .toEqual(['R$ 750.00', 'R$ 610.00']);
+    expect(
+      [...html.querySelectorAll('.percentuais .previa')].map((e) => e.textContent?.trim()),
+    ).toEqual(['R$ 750,00', 'R$ 610,00']);
   });
 
   it('extra: valor ilegível apaga a prévia e tranca — nunca some como zero', async () => {
@@ -486,8 +489,10 @@ describe('AvaliacaoDetalheComponent', () => {
       set('#av-extra', ruim);
       fixture.detectChanges();
       expect([ruim, botao(html, 'Concluir avaliação').disabled]).toEqual([ruim, true]);
-      expect([ruim, html.querySelectorAll('.percentuais .previa')[0].textContent?.trim()])
-        .toEqual([ruim, '']);
+      expect([ruim, html.querySelectorAll('.percentuais .previa')[0].textContent?.trim()]).toEqual([
+        ruim,
+        '',
+      ]);
     }
   });
 
@@ -526,12 +531,12 @@ describe('AvaliacaoDetalheComponent', () => {
     const numeros = [...html.querySelectorAll('.dados .numero')].map((e) => e.textContent?.trim());
     // Bruto, as duas parcelas, o extra, e os dois totais.
     expect(numeros).toEqual([
-      'R$ 1401.29',
-      'R$ 980.90',
-      'R$ 784.72',
-      '+ R$ 50.00',
-      'R$ 1030.90',
-      'R$ 834.72',
+      'R$ 1.401,29',
+      'R$ 980,90',
+      'R$ 784,72',
+      '+ R$ 50,00',
+      'R$ 1.030,90',
+      'R$ 834,72',
     ]);
     // A justificativa é interna, mas aparece para a equipe na ficha.
     expect(html.querySelector('.extra-motivo')?.textContent).toContain('três raras fora da lista');
@@ -540,7 +545,7 @@ describe('AvaliacaoDetalheComponent', () => {
   it('proposta sem extra: segue com dois valores, sem linha de total', async () => {
     const { html } = await montar(avaliada());
     const numeros = [...html.querySelectorAll('.dados .numero')].map((e) => e.textContent?.trim());
-    expect(numeros).toEqual(['R$ 300.00', 'R$ 180.00', 'R$ 150.00']);
+    expect(numeros).toEqual(['R$ 300,00', 'R$ 180,00', 'R$ 150,00']);
     expect(html.querySelector('.extra-motivo')).toBeFalsy();
   });
 });

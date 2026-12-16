@@ -4,6 +4,7 @@ import { Meta } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { AvaliacaoService, PropostaPublica } from '../../services/avaliacao';
 import { I18nService, mensagemDeErro } from '../../i18n/i18n';
+import { MoedaPipe } from '../../lib/moeda.pipe';
 
 /**
  * A proposta, na tela de quem vendeu a coleção.
@@ -19,7 +20,7 @@ import { I18nService, mensagemDeErro } from '../../i18n/i18n';
  */
 @Component({
   selector: 'app-avaliacao-publica',
-  imports: [CommonModule],
+  imports: [CommonModule, MoedaPipe],
   templateUrl: './avaliacao-publica.html',
   styleUrl: './avaliacao-publica.scss',
 })

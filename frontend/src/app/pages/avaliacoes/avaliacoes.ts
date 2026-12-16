@@ -8,6 +8,7 @@ import {
   STATUS_EM_ORDEM,
 } from '../../services/avaliacao';
 import { I18nService, mensagemDeErro } from '../../i18n/i18n';
+import { MoedaPipe } from '../../lib/moeda.pipe';
 
 /**
  * A fila do balcão: toda OS de avaliação, em qualquer estado.
@@ -18,7 +19,7 @@ import { I18nService, mensagemDeErro } from '../../i18n/i18n';
  */
 @Component({
   selector: 'app-avaliacoes',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, MoedaPipe],
   templateUrl: './avaliacoes.html',
   styleUrl: './avaliacoes.scss',
 })

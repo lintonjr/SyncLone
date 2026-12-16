@@ -6,6 +6,8 @@ import { AuthService } from '../../services/auth';
 import { DialogService } from '../../services/dialog';
 import { I18nService, mensagemDeErro } from '../../i18n/i18n';
 import { parteDaProposta, baseSemExtra } from '../../lib/proposta';
+import { MoedaPipe } from '../../lib/moeda.pipe';
+import { formatarMoeda } from '../../lib/moeda.pipe';
 
 /**
  * A ficha de uma OS: onde ela está, o que falta e por onde passou.
@@ -16,7 +18,7 @@ import { parteDaProposta, baseSemExtra } from '../../lib/proposta';
  */
 @Component({
   selector: 'app-avaliacao-detalhe',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, MoedaPipe],
   templateUrl: './avaliacao-detalhe.html',
   styleUrl: './avaliacao-detalhe.scss',
 })
@@ -95,9 +97,7 @@ export class AvaliacaoDetalheComponent implements OnInit {
    */
   mostrarJustificativa = computed(() => this.temExtra() || !!this.justificativaExtra().trim());
 
-  previaCredito = computed(() =>
-    parteDaProposta(this.valor(), this.creditoValido(), this.extra()),
-  );
+  previaCredito = computed(() => parteDaProposta(this.valor(), this.creditoValido(), this.extra()));
   previaPix = computed(() => parteDaProposta(this.valor(), this.pixValido(), this.extra()));
 
   /** Só dá para concluir com link, valor, os dois percentuais e o extra em pé. */
@@ -121,8 +121,12 @@ export class AvaliacaoDetalheComponent implements OnInit {
     const e = this.os()?.valor_extra;
     return !!e && Number(e) > 0;
   });
-  baseCredito = computed(() => baseSemExtra(this.os()?.valor_credito ?? null, this.os()?.valor_extra ?? null));
-  basePix = computed(() => baseSemExtra(this.os()?.valor_pix ?? null, this.os()?.valor_extra ?? null));
+  baseCredito = computed(() =>
+    baseSemExtra(this.os()?.valor_credito ?? null, this.os()?.valor_extra ?? null),
+  );
+  basePix = computed(() =>
+    baseSemExtra(this.os()?.valor_pix ?? null, this.os()?.valor_extra ?? null),
+  );
 
   /** O comprovante escolhido, se houver: ele é anexo, não requisito. */
   comprovante = signal<File | null>(null);
@@ -261,8 +265,13 @@ export class AvaliacaoDetalheComponent implements OnInit {
     this.erro.set('');
     this.svc
       .avaliar(
-        os.id, this.link().trim(), this.valor().trim(), credito, pix,
-        this.extra().trim(), this.justificativaExtra().trim(),
+        os.id,
+        this.link().trim(),
+        this.valor().trim(),
+        credito,
+        pix,
+        this.extra().trim(),
+        this.justificativaExtra().trim(),
       )
       .subscribe({
         next: (novo) => this.receber(novo),
@@ -296,7 +305,7 @@ export class AvaliacaoDetalheComponent implements OnInit {
         mensagem: this.i18n.t(
           credito ? 'avaliacoes.confirmCreditBody' : 'avaliacoes.confirmPaymentBody',
           {
-            valor: (credito ? os.valor_credito : os.valor_pix) ?? '',
+            valor: formatarMoeda(credito ? os.valor_credito : os.valor_pix),
             nome: os.nome,
           },
         ),

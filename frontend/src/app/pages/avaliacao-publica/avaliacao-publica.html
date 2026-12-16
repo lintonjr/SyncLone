@@ -26,15 +26,11 @@
             (click)="escolha.set('credito')"
           >
             <span class="rotulo">{{ i18n.t('publica.credit') }}</span>
-            <strong class="valor">{{
-              i18n.t('avaliacoes.currency', { valor: p.valor_credito })
-            }}</strong>
+            <strong class="valor">{{ p.valor_credito | moeda }}</strong>
           </button>
           <button class="opcao" [class.marcada]="escolha() === 'pix'" (click)="escolha.set('pix')">
             <span class="rotulo">{{ i18n.t('publica.pix') }}</span>
-            <strong class="valor">{{
-              i18n.t('avaliacoes.currency', { valor: p.valor_pix })
-            }}</strong>
+            <strong class="valor">{{ p.valor_pix | moeda }}</strong>
           </button>
         </div>
 
@@ -103,7 +99,7 @@
               {{
                 i18n.t('publica.acceptedBody', {
                   opcao: p.escolha === 'pix' ? i18n.t('publica.pix') : i18n.t('publica.credit'),
-                  valor: p.escolha === 'pix' ? p.valor_pix : p.valor_credito,
+                  valor: (p.escolha === 'pix' ? p.valor_pix : p.valor_credito) | moeda,
                 })
               }}
             </p>
