@@ -1,1 +1,8 @@
 /* Auth styles live in global styles.scss */
+
+/* O <form> existe para o gerenciador de senhas e para o "Ir" do teclado, não
+   para desenhar: `contents` deixa os campos participarem direto do empilhamento
+   do cartão, como antes de existir o form. */
+form {
+  display: contents;
+}

@@ -73,7 +73,9 @@
   display: inline-block;
   padding: 3px 10px;
   border-radius: 999px;
-  font-size: 10px;
+  /* 10px era pequeno demais até para um selo; maiúscula com tracking ainda lê
+     bem a 11. */
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -99,7 +101,7 @@
 }
 
 .card-game {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -126,6 +128,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  /* Data, lugar e número de jogadores são o que se lê de fato no card. */
+  font-size: 13px;
   color: rgba(255, 255, 255, 0.5);
 }

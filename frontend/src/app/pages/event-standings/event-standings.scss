@@ -235,6 +235,18 @@
   color: var(--text-muted);
   font-family: monospace;
   letter-spacing: 0.02em;
+
+  /* No desktop o cabeçalho da coluna já nomeia os quatro critérios, então a
+     célula mostra só a fila de números, separada por barras. No celular, onde
+     a tabela vira lista e não há cabeçalho, cada rótulo reaparece colado ao
+     seu número (ver bloco do celular, no fim do arquivo). */
+  .tb-k {
+    display: none;
+  }
+
+  .tb + .tb::before {
+    content: ' | ';
+  }
 }
 
 .actions-cell {
@@ -442,15 +454,22 @@
 
 /* Quem entrou com o torneio em andamento: a pontuação dele não é comparável
    com a de quem jogou todas as rodadas, e a tabela precisa dizer isso. */
+/* Segue o tema do app (a classe no body), não o `prefers-color-scheme` do
+   sistema: com o SO em claro e o app em escuro, o tom fechado ficava sobre
+   fundo escuro e dava 3.44:1. O padrão do app é o escuro, então ele é a base. */
 .late-tag {
   margin-left: 8px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
   background: rgba(234, 179, 8, 0.15);
-  color: #b45309;
+  color: #fbbf24;
   white-space: nowrap;
+}
+
+:host-context(.light-theme) .late-tag {
+  color: #a16207;
 }
 
 /* Nome de quem tem conta leva ao perfil; convidado não leva a lugar nenhum — e é
@@ -544,6 +563,25 @@
     flex: 1 1 100%;
   }
 
+  /* Sem deck, a célula virava uma linha inteira ocupada por um traço solto.
+     Na tabela do desktop o traço marca a coluna vazia; aqui não há coluna. */
+  .standings-table table td.deck-cell:has(> .text-muted-sm) {
+    display: none;
+  }
+
+  /* 20px de altura num nome de tabela densa é erro de toque garantido. A área
+     cresce para 44 por fora, sem mexer no alinhamento da linha — e só na
+     vertical, para não invadir o botão de vincular convidado ao lado. */
+  .standings-table .player-link {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -12px 0;
+    }
+  }
+
   .standings-table table td::before {
     content: attr(data-rotulo);
     font-size: 10px;
@@ -553,10 +591,81 @@
     color: var(--text-muted);
   }
 
+  /* Sem cabeçalho de coluna, cada número precisa carregar o próprio nome —
+     senão vira "MW | OMW | GW | OGW" de um lado e quatro porcentagens do
+     outro, e só contando posições dá para saber qual é qual. */
   .standings-table table td.col-tb {
     flex: 1 1 100%;
-    font-size: 11px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
+
+    .tb-k {
+      display: inline;
+      margin-right: 4px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .tb + .tb::before {
+      content: none;
+    }
+  }
+}
+
+/* ── A classificação no tema claro ──
+   As cores daqui foram escolhidas para brilhar sobre o fundo escuro e apagam
+   sobre o branco: vitórias davam 1.74:1, empates 1.67, pontos 2.72, com o
+   mínimo em 4.5. São sete ocorrências de cada por tela, uma por jogador — e é
+   a informação que decide o torneio. Mesmas famílias, um tom mais fechado,
+   iguais às que os selos já usam no claro.
+
+   `:host-context` porque o `.light-theme` mora no body, fora da encapsulação
+   deste componente. */
+:host-context(.light-theme) {
+  .stat-win {
+    color: #15803d;
+  }
+  .stat-loss {
+    color: #b91c1c;
+  }
+  .stat-draw {
+    color: #a16207;
+  }
+  .pts-val {
+    color: #6d28d9;
+  }
+  .drop-btn {
+    color: #b91c1c;
+  }
+
+  .rank-badge {
+    &.rank-1 {
+      color: #a16207;
+    }
+    &.rank-2 {
+      color: #475569;
+    }
+    &.rank-3 {
+      color: #9a3412;
+    }
+  }
+}
+
+/* O botão de vincular convidado tinha 27px de largura — o dedo não acerta um
+   alvo desses. A área cresce por fora, nos dois sentidos, porque aqui não há
+   vizinho imediato à direita. */
+@media (max-width: 640px), (pointer: coarse) {
+  .link-guest-btn {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -8px -9px;
+    }
   }
 }

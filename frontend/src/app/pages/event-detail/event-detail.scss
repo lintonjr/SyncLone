@@ -167,6 +167,15 @@
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 
+  /* Rolar sem aviso é o mesmo que esconder: quem não arrastar nunca vê a
+     última aba. As duas camadas abaixo são o truque clássico de sombra de
+     rolagem — a de baixo fica presa na borda, a de cima anda junto com o
+     conteúdo (`local`) e cobre a primeira quando não há mais nada à direita.
+     Ou seja: a sombra aparece só enquanto há aba escondida. */
+  background:
+    linear-gradient(to left, var(--bg), transparent) right / 28px 100% no-repeat local,
+    linear-gradient(to left, rgba(0, 0, 0, 0.32), transparent) right / 28px 100% no-repeat scroll;
+
   &::-webkit-scrollbar {
     display: none;
   }
@@ -347,19 +356,35 @@
   color: #a5b4fc;
 }
 
-@media (max-width: 640px) {
-  /* ── Banner no celular: empilhado, nada sobreposto ──
-     Com tudo por cima da imagem em 390px de tela, o título cobria a arte e os
-     botões de conduzir o torneio ficavam cortados na borda de baixo. A capa vira
-     uma faixa de altura própria e o texto e as ações descem para baixo dela. */
+/* ── Banner empilhado ──
+   O banner sobrepõe texto e ações à capa, e isso só funciona quando há largura
+   para as duas colunas. Abaixo disso a barra de ações (que não encolhe) comia o
+   título: 92px e quatro linhas, com o resto das ações fora da tela — medido em
+   todas as larguras de 700 a 1440. Empilhado, o título usa a faixa inteira.
+
+   1023px e não os 640 de antes: com o aviso de pendência fora da barra, as ações
+   ocupam 490px, e o container trava em 1000px — ou seja, só a partir de ~1024 de
+   tela sobra largura para um título de uma linha ao lado delas. Medido: em 900px
+   o título ainda quebrava em duas. Acima disso a sobreposição volta a valer. */
+@media (max-width: 1023px) {
   .event-banner {
     height: auto;
     display: flex;
     flex-direction: column;
   }
 
-  .banner-img,
-  .banner-bg,
+  /* 150px de altura fixa transformavam a capa num selo no meio do fundo
+     desfocado: com `contain`, quanto mais baixa a faixa, menor a arte. Uma
+     proporção no lugar da altura deixa a capa crescer junto com a tela, e é a
+     mesma arte que o card da home mostra inteira. */
+  .banner-img {
+    height: auto;
+    aspect-ratio: 4 / 3;
+    max-height: 420px;
+  }
+
+  /* Sem capa não há o que ampliar: a faixa continua baixa, senão o evento abre
+     com um terço de tela vazio antes do nome. */
   .banner-placeholder {
     height: 150px;
   }
@@ -367,6 +392,7 @@
   .banner-bg {
     position: absolute;
     top: 0;
+    height: 100%;
   }
 
   .banner-overlay {
@@ -394,9 +420,17 @@
     align-items: stretch;
   }
 
+  /* Excluir era o último da fila e, quando a linha quebrava, ia parar sozinho
+     na ponta esquerda de baixo — a única ação sem volta, solta onde o polegar
+     descansa. Empurrado para o fim, ele fica separado das ações do dia a dia
+     caiba ou não na mesma linha. */
+  .owner-row .danger-icon {
+    margin-left: auto;
+  }
+
   /* Fora da imagem, o texto branco fixo perderia contraste no tema claro. */
   .event-title {
-    font-size: 20px;
+    font-size: 24px;
     color: var(--text);
     margin-bottom: 0;
   }
@@ -410,6 +444,14 @@
   .badges {
     margin-bottom: 0;
   }
+}
+
+@media (max-width: 640px) {
+  /* No celular o título desce mais um degrau. */
+  .event-title {
+    font-size: 20px;
+  }
+
   .matchup {
     flex-direction: column;
   }
@@ -470,16 +512,14 @@
   font-size: 12px;
   padding: 4px 12px;
 }
-@media (prefers-color-scheme: dark) {
-  .late-tag {
-    color: #fbbf24;
-  }
-}
 
 /* Aviso do que trava o avanço da rodada (mesas sem resultado). É um botão porque
-   leva direto à aba onde a pendência se resolve. */
+   leva direto à aba onde a pendência se resolve, e uma faixa de largura total
+   porque é estado da tela, não uma ação entre outras. */
 .pendencia-aviso {
-  display: inline-flex;
+  display: flex;
+  width: 100%;
+  margin-bottom: 16px;
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
@@ -499,4 +539,29 @@
   font-size: 13px;
   color: var(--text-muted);
   font-style: italic;
+}
+
+/* No tema claro estes dois saem do padrão dos demais: o verde do "Encerrar"
+   dava 1.74:1 sobre o branco e o vermelho da lixeira 2.77:1, quando um ícone
+   precisa de 3. Mesmas famílias, um tom mais fechado — iguais aos que a
+   classificação e os selos já usam no claro. */
+:host-context(.light-theme) {
+  .finish-btn {
+    color: #15803d;
+  }
+
+  .icon-only.danger-icon {
+    color: #b91c1c;
+  }
+}
+
+/* Os links de exportar tinham 28px de altura. Padding vertical resolve sem
+   pseudo-elemento: eles ficam numa barra própria, sem nada logo acima ou
+   abaixo para ser invadido. */
+@media (max-width: 640px), (pointer: coarse) {
+  .export-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

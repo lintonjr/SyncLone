@@ -140,6 +140,31 @@
   }
 }
 
+/* ── A mesa de pareamentos no celular ──
+   Em 432px a tabela pedia 437 e o card só dava 382: os 55px que sobravam eram
+   justamente a coluna do "Lançar resultado", e `overflow: hidden` a deixava
+   fora de alcance — no aparelho não havia como arrastar até ela. Esta é a tela
+   que se usa no balcão, com o torneio rodando, então o botão não pode estar
+   escondido. Menos respiro nas células devolve mais espaço do que falta; a
+   rolagem fica como rede para nomes longos, agora com a sombra avisando. */
+@media (max-width: 640px) {
+  .pairings-table {
+    overflow-x: auto;
+    overflow-y: hidden;
+    background:
+      linear-gradient(to left, var(--surface), transparent) right / 24px 100% no-repeat local,
+      linear-gradient(to left, rgba(0, 0, 0, 0.32), transparent) right / 24px 100% no-repeat scroll;
+
+    table {
+      th,
+      td {
+        padding-left: 8px;
+        padding-right: 8px;
+      }
+    }
+  }
+}
+
 .col-table {
   width: 60px;
 }

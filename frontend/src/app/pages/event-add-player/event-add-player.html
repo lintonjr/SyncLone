@@ -32,13 +32,13 @@
     </div>
 
     <div class="modal-btns">
+      <button class="btn btn-ghost" (click)="fechar.emit()">{{ i18n.t('common.cancel') }}</button>
       <button class="btn btn-primary" (click)="enviar()" [disabled]="!podeEnviar() || carregando()">
         @if (carregando()) {
           <span class="spinner-sm"></span>
         }
         {{ i18n.t('event.addPlayer') }}
       </button>
-      <button class="btn btn-ghost" (click)="fechar.emit()">{{ i18n.t('common.cancel') }}</button>
     </div>
   </div>
 </div>

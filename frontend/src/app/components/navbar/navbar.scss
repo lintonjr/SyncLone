@@ -10,6 +10,33 @@
   backdrop-filter: blur(12px);
 }
 
+/* Cortina sob os menus abertos. Fica dentro da navbar de propósito: ela já
+   empilha acima da página, então basta ficar abaixo dos dropdowns (z-index
+   200). Começa onde a barra termina, para não cobrir o próprio botão que
+   fechou o menu. */
+.nav-backdrop {
+  position: fixed;
+  /* Altura explícita em vez de `bottom: 0`: o `backdrop-filter` da navbar faz
+     dela o bloco de referência dos filhos `fixed`, e ali `bottom: 0` resolvia
+     contra os 64px da própria barra — a cortina nascia com altura zero e o
+     toque passava direto. Com `top`/`height` o resultado é o mesmo com ou sem
+     o filtro. */
+  top: 64px;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  z-index: 1;
+}
+
+@media (max-width: 640px) {
+  /* No celular o menu cobre menos da metade da largura; escurecer o resto
+     deixa claro que há uma camada aberta. No desktop a cortina continua
+     invisível: lá ela só precisa engolir o clique. */
+  .nav-backdrop {
+    background: rgba(0, 0, 0, 0.4);
+  }
+}
+
 .navbar-inner {
   max-width: 1200px;
   margin: 0 auto;
@@ -32,6 +59,10 @@
   gap: 8px;
   text-decoration: none;
   color: var(--text);
+  /* Numa barra cheia — celular deitado, conta de admin com sete links — o
+     flex espremia justamente o logo, que ficava com 6px de largura e a marca
+     deformada. A imagem tem tamanho próprio e não é ela que deve ceder. */
+  flex-shrink: 0;
 
   .logo-img {
     height: 36px;
@@ -237,7 +268,10 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--danger);
+  /* Um tom abaixo do --danger: o vermelho do sistema com texto branco dava
+     3.76:1, e aqui o texto é de 10px. Não uso --danger direto porque ele
+     também pinta texto sobre fundo escuro, onde escurecer pioraria. */
+  background: #dc2626;
   color: #fff;
   font-size: 10px;
   font-weight: 700;
@@ -248,7 +282,42 @@
 /* Troca de idioma: o rótulo mostra para onde vai, não onde está — é o que a
    pessoa quer clicar. Deliberadamente discreto, ao lado do tema. */
 .lang-btn {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  /* Duas letras não chegam sozinhas a um alvo tocável; a altura já vem da
+     regra global, falta a largura. */
+  min-width: 44px;
+  justify-content: center;
+}
+
+/* ── Quando a barra de links não cabe ──
+   Entre 641px e ~1100px a barra pedia 865px e tinha 694: os links comprimiam,
+   o texto quebrava em duas linhas e "Administração" ia parar em cima do sino.
+
+   Quem decide não é só a largura da tela, é quantos links o papel tem — jogador
+   vê três e cabem folgados, admin vê sete e só cabem perto de 1100. Por isso a
+   classe vem do componente: ele já sabe a lista. Nada se perde, porque o menu
+   do celular mostra exatamente os mesmos destinos. */
+@media (max-width: 1100px) {
+  .barra-cheia {
+    .nav-links {
+      display: none;
+    }
+
+    .menu-wrapper {
+      display: block;
+    }
+
+    /* Com o botão de menu na frente, 32px empurrariam o logo. */
+    .navbar-left {
+      gap: 12px;
+    }
+  }
+}
+
+/* Rótulo de navegação não quebra no meio: "Meus eventos" virava duas linhas e
+   esticava a barra para 54px de altura. */
+.nav-links a {
+  white-space: nowrap;
 }

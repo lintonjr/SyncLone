@@ -6,36 +6,47 @@
       <div class="error-msg">{{ error() }}</div>
     }
 
-    <div class="form-field">
-      <label>{{ i18n.t('common.email') }}</label>
-      <input
-        type="email"
-        [placeholder]="i18n.t('common.emailExample')"
-        [value]="email()"
-        (input)="email.set($any($event.target).value)"
-      />
-    </div>
-
-    <div class="form-field">
-      <div class="label-row">
-        <label>{{ i18n.t('common.password') }}</label>
-        <a routerLink="/forgot-password" class="forgot-link">{{ i18n.t('login.forgot') }}</a>
+    <!-- Um <form> de verdade, e não campos soltos com um botão ao lado: é o que
+         faz o gerenciador de senhas reconhecer o par e oferecer o preenchimento,
+         e o que põe "Ir" no teclado do celular. O autocomplete nomeia os campos
+         para ele. -->
+    <form (submit)="$event.preventDefault(); submit()">
+      <div class="form-field">
+        <label for="login-email">{{ i18n.t('common.email') }}</label>
+        <input
+          id="login-email"
+          name="email"
+          autocomplete="username"
+          type="email"
+          [placeholder]="i18n.t('common.emailExample')"
+          [value]="email()"
+          (input)="email.set($any($event.target).value)"
+        />
       </div>
-      <input
-        type="password"
-        placeholder="••••••••"
-        [value]="password()"
-        (input)="password.set($any($event.target).value)"
-        (keyup.enter)="submit()"
-      />
-    </div>
 
-    <button class="btn btn-primary w-full" (click)="submit()" [disabled]="loading()">
-      @if (loading()) {
-        <span class="spinner-sm"></span>
-      }
-      {{ i18n.t('login.submit') }}
-    </button>
+      <div class="form-field">
+        <div class="label-row">
+          <label for="login-senha">{{ i18n.t('common.password') }}</label>
+          <a routerLink="/forgot-password" class="forgot-link">{{ i18n.t('login.forgot') }}</a>
+        </div>
+        <input
+          id="login-senha"
+          name="password"
+          autocomplete="current-password"
+          type="password"
+          placeholder="••••••••"
+          [value]="password()"
+          (input)="password.set($any($event.target).value)"
+        />
+      </div>
+
+      <button class="btn btn-primary w-full" type="submit" [disabled]="loading()">
+        @if (loading()) {
+          <span class="spinner-sm"></span>
+        }
+        {{ i18n.t('login.submit') }}
+      </button>
+    </form>
 
     <p class="auth-footer">
       {{ i18n.t('login.noAccount') }} <a routerLink="/register">{{ i18n.t('login.signUp') }}</a>

@@ -213,3 +213,17 @@
     }
   }
 }
+
+/* O código abre a OS inteira e tinha 20px de altura. Mesma solução do nome na
+   lista de contas: a área sobe para 44 por fora, o texto fica onde está. */
+@media (max-width: 640px), (pointer: coarse) {
+  .codigo {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -12px 0;
+    }
+  }
+}

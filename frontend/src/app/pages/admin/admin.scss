@@ -220,6 +220,26 @@
   .busca {
     flex: 1 1 240px;
     min-width: 0;
+
+    /* A mesma moldura da busca da home. Sem ela o campo não tinha borda nem
+       fundo e lia-se como texto solto ao lado do seletor de papel — dois
+       campos com o mesmo papel não podem ter aparências diferentes. */
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--text);
+
+    &::placeholder {
+      color: var(--text-muted);
+    }
+
+    &:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
   }
 
   .total {
@@ -256,6 +276,35 @@
 
   .meta {
     flex: 1 1 auto;
+  }
+}
+
+/* ── A linha de usuário no celular ──
+   Sete peças disputando 432px davam um arranjo diferente por conta: o e-mail
+   ora na linha do nome, ora embaixo, e o "Gerenciar" pulando da esquerda para
+   a direita entre um cartão e o seguinte. Com e-mail e contagens ocupando
+   linha inteira, e a ação sempre encostada à direita, toda conta tem o mesmo
+   desenho — e 109 delas deixam de parecer uma lista torta. */
+@media (max-width: 640px) {
+  .usuario-row {
+    .email,
+    .meta {
+      flex: 1 1 100%;
+    }
+
+    > .btn,
+    > .you {
+      order: 1;
+      margin-left: auto;
+    }
+
+    .email {
+      order: 2;
+    }
+
+    .meta {
+      order: 3;
+    }
   }
 }
 
@@ -414,4 +463,23 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* ── Alvos de toque no celular ──
+   O nome da conta leva ao perfil e tinha 24px de altura, repetido em dezenas de
+   linhas. A área cresce para 44 por fora, sem mexer no alinhamento da linha, e
+   só na vertical para não invadir o selo de papel que fica ao lado. */
+@media (max-width: 640px), (pointer: coarse) {
+  .usuario-row .name,
+  .history-row .name,
+  .staff-row .name,
+  .request .name {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -10px 0;
+    }
+  }
 }

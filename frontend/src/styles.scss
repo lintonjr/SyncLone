@@ -8,9 +8,17 @@
   --surface2: #252535;
   --border: #2e2e40;
   --text: #e8e8f0;
-  --text-muted: #8888a8;
+  /* Clareado um passo: sobre --surface2 o tom anterior dava 4.33:1, e as
+     posições da classificação ("4th", "5th"…) ficavam logo abaixo do mínimo. */
+  --text-muted: #9494b4;
   --accent: #8b5cf6;
   --accent-hover: #7c3aed;
+  /* Fundo dos botões cheios. Separado do --accent porque o roxo da marca é
+     claro demais para carregar texto branco: dava 4.23:1, abaixo do mínimo de
+     4.5. Um tom mais fundo só aqui resolve a leitura sem mudar a cor em links,
+     selos e abas, que não têm texto branco em cima. */
+  --accent-btn: #7c3aed;
+  --accent-btn-hover: #6d28d9;
   --danger: #ef4444;
   --success: #22c55e;
   --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
@@ -24,6 +32,12 @@
   --text: #111122;
   --text-muted: #555570;
   --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+
+  /* O roxo do tema escuro não serve sobre branco: dava 4.23:1 em texto de link
+     e no "+ Criar liga", logo abaixo do mínimo de 4.5. Um tom mais fundo passa
+     nos dois usos sem mudar a cor da marca. */
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
 }
 
 * {
@@ -106,18 +120,27 @@ a {
   transition: all 0.15s;
 
   &.btn-primary {
-    background: var(--accent);
+    background: var(--accent-btn);
     color: #fff;
     &:hover {
-      background: var(--accent-hover);
+      background: var(--accent-btn-hover);
     }
   }
 
+  /* Um botão fantasma só se lê como botão quando o contexto ajuda. Dentro de
+     uma lista densa — "Gerenciar" na lista de contas, "Enviar imagem" ao lado
+     da miniatura — ele some no meio do texto, e a pessoa não descobre que
+     aquilo clica. O contorno resolve sem pesar. Botões de ícone ficam de fora:
+     lá a forma já é evidente e a borda engessaria a barra de ações. */
   &.btn-ghost {
     background: transparent;
     color: var(--text);
     &:hover {
       background: var(--surface2);
+    }
+
+    &:not(.icon-only) {
+      border: 1px solid var(--border);
     }
   }
 
@@ -185,6 +208,10 @@ a {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
+  /* Um selo é uma etiqueta, não um parágrafo: quebrado em duas linhas o texto
+     encosta nas bordas arredondadas da pílula. Se não couber, a linha inteira
+     quebra em volta dele. */
+  white-space: nowrap;
 
   &.badge-purple {
     background: rgba(139, 92, 246, 0.2);
@@ -201,6 +228,24 @@ a {
   &.badge-red {
     background: rgba(239, 68, 68, 0.2);
     color: #f87171;
+  }
+}
+
+/* As cores dos selos foram escolhidas para brilhar no escuro; sobre o branco
+   do tema claro elas apagam — o amarelo de "Sem mata-mata" dava 1.67:1, com o
+   mínimo em 4.5. Mesmas famílias, um tom mais fechado. */
+.light-theme .badge {
+  &.badge-purple {
+    color: #6d28d9;
+  }
+  &.badge-green {
+    color: #15803d;
+  }
+  &.badge-yellow {
+    color: #a16207;
+  }
+  &.badge-red {
+    color: #b91c1c;
   }
 }
 
@@ -406,6 +451,29 @@ a {
   input:not([type='checkbox']):not([type='radio']),
   select,
   textarea {
+    min-height: 44px;
+  }
+
+  /* 16px é o limite do Safari do iPhone: abaixo disso ele dá zoom sozinho ao
+     focar o campo, e a página fica torta até o teclado fechar.
+
+     `!important` porque isto não é estética, é restrição de plataforma, e
+     qualquer `input` estilizado dentro de um componente ganha de um seletor de
+     elemento — foi o que aconteceu com os campos de badges, de adicionar
+     jogador e dos filtros, que continuavam em 14px depois desta regra. O preço
+     é que um campo propositalmente maior no celular precisa de outra saída. */
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Checkbox e radio ficam de fora da regra acima porque esticá-los os
+     deforma — foi o que aconteceu com o interruptor do perfil. Quem recebe o
+     alvo é o rótulo, que é onde o dedo acerta de qualquer forma. */
+  .checkbox-label {
+    display: flex;
+    align-items: center;
     min-height: 44px;
   }
 

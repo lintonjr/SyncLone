@@ -117,12 +117,6 @@
                     {{ i18n.t('event.reopen') }}
                   </button>
                 }
-                @if (motivoTravado()) {
-                  <!-- Antes o botão do mata-mata simplesmente sumia e ninguém sabia por quê. -->
-                  <button class="pendencia-aviso" (click)="tab.set('pairings')">
-                    ⚠ {{ motivoTravado() }}
-                  </button>
-                }
                 @if (isTeamFormat() && event()!.current_round === 0) {
                   <button
                     class="btn btn-ghost"
@@ -250,6 +244,14 @@
         </div>
       </div>
     </div>
+
+    <!-- O que trava o avanço da rodada. Fica fora do banner porque é estado, não
+         ação: dentro da barra ele ocupava 374px dos 870 e empurrava as ações
+         para fora da tela em qualquer largura acima de 640px. Continua clicável,
+         levando à aba onde a pendência se resolve. -->
+    @if (motivoTravado()) {
+      <button class="pendencia-aviso" (click)="tab.set('pairings')">⚠ {{ motivoTravado() }}</button>
+    }
 
     @if (error()) {
       <div class="error-msg">{{ error() }}</div>

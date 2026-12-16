@@ -69,11 +69,11 @@
     }
 
     <div class="modal-btns">
-      <button class="btn btn-primary" (click)="enviar()" [disabled]="carregando()">
-        {{ carregando() ? i18n.t('clan.enrolling') : i18n.t(chave('title')) }}
-      </button>
       <button class="btn btn-ghost" (click)="fechar.emit()">
         {{ i18n.t('common.cancelPt') }}
+      </button>
+      <button class="btn btn-primary" (click)="enviar()" [disabled]="carregando()">
+        {{ carregando() ? i18n.t('clan.enrolling') : i18n.t(chave('title')) }}
       </button>
     </div>
   </div>

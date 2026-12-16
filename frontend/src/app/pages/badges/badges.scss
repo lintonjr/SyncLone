@@ -155,7 +155,7 @@
   padding: 0;
   border: none;
   background: none;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--text-muted);
   cursor: pointer;
   text-align: left;
@@ -174,7 +174,7 @@
 }
 
 .btn.sm {
-  font-size: 11.5px;
+  font-size: 12.5px;
   padding: 5px 10px;
 }
 
@@ -261,4 +261,17 @@
   padding: 10px 14px;
   font-size: 13px;
   margin-bottom: 16px;
+}
+
+/* O vermelho claro do "Excluir" e das mensagens de erro foi escolhido para o
+   fundo escuro; sobre o branco do tema claro dá 2.77:1, com o mínimo em 4.5.
+   Mesmo tom fechado que a classificação e os selos já usam no claro. */
+:host-context(.light-theme) {
+  .btn.danger {
+    color: #b91c1c;
+  }
+
+  .error-msg {
+    color: #b91c1c;
+  }
 }

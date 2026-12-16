@@ -1,5 +1,11 @@
 <nav class="navbar">
-  <div class="navbar-inner">
+  <!-- Cortina sob os menus abertos: engole o toque de fechar, que antes
+       atravessava e acionava o card de evento embaixo. Quem fecha continua
+       sendo o clique no documento. -->
+  @if (algumMenuAberto()) {
+    <div class="nav-backdrop" aria-hidden="true"></div>
+  }
+  <div class="navbar-inner" [class.barra-cheia]="links().length > 4">
     <div class="navbar-left">
       <!-- Menu do celular. Abaixo de 640px a barra de links some, e sem isto não
            haveria como chegar a Avaliações, Administração, Criar evento, Badges

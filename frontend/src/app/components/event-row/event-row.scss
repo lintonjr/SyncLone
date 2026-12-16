@@ -29,3 +29,22 @@
   color: var(--text-muted);
   flex: 1;
 }
+
+/* ── No celular a linha empilha ──
+   Dividindo a largura entre nome, dados e selo, o arranjo passava a depender
+   do tamanho do título: título curto deixava os dados numa coluna de ~130px
+   que quebrava em seis linhas, título longo ocupava a linha inteira e jogava o
+   resto para baixo. Três linhas seguidas saíam com três desenhos diferentes, e
+   o selo mudava de lugar entre elas. Empilhado, toda linha tem o mesmo. */
+@media (max-width: 640px) {
+  .event-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .event-row-meta {
+    flex: none;
+    font-size: 13px;
+  }
+}

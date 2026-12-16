@@ -14,8 +14,9 @@ const CHAVE = 'eventos_layout';
  * E ela sobrevive ao recarregar, como o tema: quem prefere lista prefere lista
  * sempre, e reescolher a cada visita é cobrar duas vezes pela mesma decisão.
  *
- * O pôster é o padrão, inclusive quando o armazenamento está bloqueado: é o que
- * as duas telas mostram hoje.
+ * Sem escolha salva, quem decide é a largura da tela: lista no celular, pôster
+ * no desktop. A escolha de quem já escolheu continua valendo em qualquer
+ * largura — isto é só o ponto de partida.
  */
 @Injectable({ providedIn: 'root' })
 export class LayoutEventosService {
@@ -33,7 +34,23 @@ export class LayoutEventosService {
 
 function inicial(): LayoutEventos {
   try {
-    return localStorage.getItem(CHAVE) === 'lista' ? 'lista' : 'poster';
+    const salvo = localStorage.getItem(CHAVE);
+    if (salvo === 'lista' || salvo === 'poster') return salvo;
+  } catch {
+    // Armazenamento bloqueado: cai no padrão da tela, abaixo.
+  }
+  return padraoDaTela();
+}
+
+/**
+ * O pôster é uma vitrine, e numa tela estreita ela cobra caro: cada card ocupa
+ * dois terços da altura, e a home passa de catorze telas de rolagem para
+ * dezenove eventos — contra três e meia em lista. No desktop, onde cabem três
+ * por fileira, a vitrine continua valendo a pena.
+ */
+function padraoDaTela(): LayoutEventos {
+  try {
+    return window.matchMedia('(max-width: 640px)').matches ? 'lista' : 'poster';
   } catch {
     return 'poster';
   }

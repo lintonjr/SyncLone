@@ -39,6 +39,18 @@ export class NavbarComponent {
   podeOrganizar = this.auth.podeOrganizar;
 
   /**
+   * Há alguma camada aberta sobre a página: menu, conta ou notificações.
+   *
+   * Enquanto houver, uma cortina cobre o resto da tela. Sem ela o toque que
+   * fecha o menu seguia viagem e acionava o que estivesse embaixo — no celular,
+   * onde o menu cobre menos da metade da largura, dava para fechá-lo e cair
+   * num evento sem ter pedido.
+   */
+  algumMenuAberto = computed(
+    () => this.showMenu() || this.showUserMenu() || this.showNotifications(),
+  );
+
+  /**
    * Para onde a navegação leva, conforme o papel de quem olha.
    *
    * É uma lista só porque a barra do desktop e o menu do celular desenham as

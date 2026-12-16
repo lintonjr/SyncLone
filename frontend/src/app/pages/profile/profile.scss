@@ -57,6 +57,26 @@
   }
 }
 
+/* O alvo de toque de 44px que styles.scss dá a todo <button> no celular
+   esticava este aqui para 42x44: com raio 999px o trilho virava um círculo e a
+   bolinha, presa no topo, saía dele. O trilho volta a ter a forma desenhada e o
+   alvo de 44 é devolvido por fora, numa área invisível centrada no controle. */
+@media (max-width: 640px), (pointer: coarse) {
+  .toggle {
+    min-height: 0;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 44px;
+      height: 44px;
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toggle,
   .toggle .knob {

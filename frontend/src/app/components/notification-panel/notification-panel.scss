@@ -7,6 +7,20 @@
   overflow: hidden;
 }
 
+/* No celular o sino não é o último item da barra: à direita dele ainda vêm a
+   conta, o idioma e o tema. Pendurado nele, um painel de 320px nasce com a
+   borda esquerda fora da tela e o começo de cada aviso fica ilegível — quem
+   pediu, e quando. Aqui ele se solta do sino e ocupa a largura disponível. */
+@media (max-width: 640px) {
+  .panel {
+    position: fixed;
+    top: 68px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+
 .panel-header {
   display: flex;
   align-items: center;

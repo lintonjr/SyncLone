@@ -1,4 +1,4 @@
-<div class="event-card" [routerLink]="['/event', event().id]">
+<a class="event-card" [routerLink]="['/event', event().id]">
   <div class="card-media">
     @if (event().thumbnail) {
       <img [src]="thumbnailUrl()" [alt]="event().name" class="card-img" />
@@ -55,4 +55,4 @@
       </div>
     </div>
   </div>
-</div>
+</a>
