@@ -10,7 +10,8 @@
     <div class="myround-header">
       <span class="round-label">{{ roundLabel(mr()!.round) }}</span>
       <span class="table-label"
-        >{{ isPodMode() ? 'Pod' : 'Table' }} {{ mr()!.pairing.table_number }}</span
+        >{{ i18n.t(isPodMode() ? 'pairings.pod' : 'pairings.table') }}
+        {{ mr()!.pairing.table_number }}</span
       >
       @if (roundTimer(); as timer) {
         <span
@@ -95,10 +96,7 @@
                 <span class="placar-nome">{{ i18n.t('myRound.iWon') }}</span>
                 <div class="game-score-chips">
                   @for (op of vitorias; track op.label) {
-                    <button
-                      class="game-chip"
-                      (click)="reportarComPlacar(mySlot()!, op)"
-                    >
+                    <button class="game-chip" (click)="reportarComPlacar(mySlot()!, op)">
                       {{ op.label }}
                     </button>
                   }
@@ -108,10 +106,7 @@
                 <span class="placar-nome">{{ i18n.t('myRound.iLost') }}</span>
                 <div class="game-score-chips">
                   @for (op of vitorias; track op.label) {
-                    <button
-                      class="game-chip"
-                      (click)="reportarComPlacar(opponentSlot()!, op)"
-                    >
+                    <button class="game-chip" (click)="reportarComPlacar(opponentSlot()!, op)">
                       {{ op.label }}
                     </button>
                   }
@@ -121,10 +116,7 @@
                 <span class="placar-nome">{{ i18n.t('myRound.reportDraw') }}</span>
                 <div class="game-score-chips">
                   @for (op of empates; track op.label) {
-                    <button
-                      class="game-chip"
-                      (click)="reportarComPlacar('draw', op)"
-                    >
+                    <button class="game-chip" (click)="reportarComPlacar('draw', op)">
                       {{ op.label }}
                     </button>
                   }

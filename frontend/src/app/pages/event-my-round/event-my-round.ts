@@ -62,7 +62,11 @@ export class EventMyRoundComponent {
 
   podPlayers = podPlayers;
   podPlayerResult = podPlayerResult;
-  roundLabel = roundLabel;
+  /** Ponte para as funções puras de pod-view, que não injetam serviços. */
+  private traduz = (chave: string, params?: Record<string, unknown>): string =>
+    this.i18n.t(chave, params as never);
+
+  roundLabel = (r: Round): string => roundLabel(r, this.traduz);
 
   roundTimer = () => this.timer();
 

@@ -1,5 +1,7 @@
 <div class="create-page">
-  <h1 class="page-title">{{ isEditMode ? 'Edit Event' : 'Create New Event' }}</h1>
+  <h1 class="page-title">
+    {{ isEditMode ? i18n.t('event.editEvent') : i18n.t('form.createEvent') }}
+  </h1>
 
   @if (error()) {
     <div class="error-msg">{{ error() }}</div>

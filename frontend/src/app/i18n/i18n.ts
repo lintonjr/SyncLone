@@ -39,15 +39,28 @@ export class I18nService {
    *
    * Chave sem tradução volta como ela mesma, em vez de string vazia: numa tela
    * quebrada, ver `event.standings` diz onde procurar; ver nada não diz nada.
+   *
+   * **Singular.** Quando `n` vale 1 e existe uma chave irmã terminada em `#1`,
+   * é ela que responde. Assim `'{n} torneios'` ganha `'1 torneio'` sem que
+   * nenhuma chamada mude, e some o `(s)` que aparecia em "1 avaliação(ões)" e
+   * "Resultados (1 rodadas)". É o mínimo para não escrever errado em português:
+   * plural de verdade continua fora de alcance sem ICU, mas o caso de um item
+   * é o que a tela mostra o tempo todo.
    */
   t(chave: string, params?: Record<string, string | number>): string {
-    let texto = this.dict()[chave] ?? PT_BR[chave] ?? chave;
+    const chaveFinal =
+      Number(params?.['n']) === 1 && this.existe(`${chave}#1`) ? `${chave}#1` : chave;
+    let texto = this.dict()[chaveFinal] ?? PT_BR[chaveFinal] ?? chave;
     if (params) {
       for (const [k, v] of Object.entries(params)) {
         texto = texto.replaceAll(`{${k}}`, String(v));
       }
     }
     return texto;
+  }
+
+  private existe(chave: string): boolean {
+    return this.dict()[chave] !== undefined || PT_BR[chave] !== undefined;
   }
 
   setLang(l: Lang) {

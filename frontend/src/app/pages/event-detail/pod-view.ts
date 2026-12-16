@@ -61,37 +61,33 @@ export function gameScoreLabel(p: Pairing): string | null {
   return `${p.p1_games}×${p.p2_games}`;
 }
 
-export function roundLabel(round: Round): string {
-  return round.is_playoff ? `🏆 Playoffs — ${round.playoff_stage}` : `Round ${round.round_number}`;
+/**
+ * Estas três funções recebem o tradutor em vez de injetarem o serviço: são
+ * puras e vivem fora de componente. Quem chama já tem o i18n em mãos.
+ */
+export type Traduz = (chave: string, params?: Record<string, unknown>) => string;
+
+export function roundLabel(round: Round, t: Traduz): string {
+  return round.is_playoff
+    ? t('result.playoffStage', { fase: round.playoff_stage })
+    : t('result.round', { n: round.round_number });
 }
 
 /**
  * Rótulo do resultado na visão do organizador. `isOwner` muda a resposta: para
  * quem não organiza, um resultado ainda não aprovado não é resultado.
  */
-export function resultLabel(p: Pairing, isOwner: boolean): string {
-  if (!p.result) return 'Pending';
-  if (p.result_status === 'pending' && !isOwner) return 'Pending Approval';
+export function resultLabel(p: Pairing, isOwner: boolean, t: Traduz): string {
+  if (!p.result) return t('result.pending');
+  if (p.result_status === 'pending' && !isOwner) return t('result.pendingApproval');
   const map: Record<string, string> = {
-    player1: 'P1 Win',
-    player2: 'P2 Win',
-    draw: 'Draw',
-    bye: 'Bye',
+    player1: 'result.p1Win',
+    player2: 'result.p2Win',
+    draw: 'result.draw',
+    bye: 'result.bye',
   };
-  return map[p.result] ?? p.result;
-}
-
-/** O mesmo resultado, dito na primeira pessoa para quem está jogando. */
-export function myResultLabel(
-  pairing: Pairing,
-  myPlayerId: string,
-): { label: string; cls: string } {
-  if (!pairing.result) return { label: 'Pending', cls: 'result-pending' };
-  if (pairing.result === 'bye') return { label: 'Bye (Win)', cls: 'result-win' };
-  if (pairing.result === 'draw') return { label: 'Draw', cls: 'result-draw' };
-  const iAm1 = pairing.player1_id === myPlayerId;
-  const won = (iAm1 && pairing.result === 'player1') || (!iAm1 && pairing.result === 'player2');
-  return won ? { label: 'Win', cls: 'result-win' } : { label: 'Loss', cls: 'result-loss' };
+  const chave = map[p.result];
+  return chave ? t(chave) : p.result;
 }
 
 /** Cartel de um jogador: vitórias, derrotas e empates. */

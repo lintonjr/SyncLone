@@ -4,6 +4,7 @@ import { filter } from 'rxjs/operators';
 import { NavbarComponent } from './components/navbar/navbar';
 import { DialogComponent } from './components/dialog/dialog';
 import { AuthService } from './services/auth';
+import { I18nService } from './i18n/i18n';
 
 @Component({
   selector: 'app-root',
@@ -18,9 +19,9 @@ import { AuthService } from './services/auth';
     @if (!paginaDeConvidado()) {
       <footer class="footer">
         <div class="footer-inner">
-          <span>© 2025 Mercadia</span>
-          <a routerLink="/terms-of-service">Terms of Service</a>
-          <a routerLink="/privacy-policy">Privacy Policy</a>
+          <span>© {{ ano }} Mercadia</span>
+          <a routerLink="/terms-of-service">{{ i18n.t('common.terms') }}</a>
+          <a routerLink="/privacy-policy">{{ i18n.t('common.privacy') }}</a>
         </div>
       </footer>
     }
@@ -65,6 +66,10 @@ import { AuthService } from './services/auth';
 export class App {
   private auth = inject(AuthService);
   private router = inject(Router);
+  i18n = inject(I18nService);
+
+  /** Escrito à mão, o rodapé envelhece sozinho: dizia 2025 em dezembro de 2026. */
+  ano = new Date().getFullYear();
 
   /**
    * A proposta de avaliação é para quem não tem conta aqui.

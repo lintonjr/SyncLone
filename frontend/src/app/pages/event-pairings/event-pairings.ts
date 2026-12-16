@@ -99,8 +99,12 @@ export class EventPairingsComponent {
   podPlayers = podPlayers;
   podPlayerResult = podPlayerResult;
   gameScoreLabel = gameScoreLabel;
-  roundLabel = roundLabel;
-  resultLabel = (p: Pairing): string => resultLabel(p, this.isOwner());
+  /** Ponte para as funções puras de pod-view, que não injetam serviços. */
+  private traduz = (chave: string, params?: Record<string, unknown>): string =>
+    this.i18n.t(chave, params as never);
+
+  roundLabel = (r: Round): string => roundLabel(r, this.traduz);
+  resultLabel = (p: Pairing): string => resultLabel(p, this.isOwner(), this.traduz);
 
   currentRoundPairings = () => this.current();
   roundTimer = () => this.timer();

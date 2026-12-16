@@ -129,8 +129,8 @@
       } @else {
         {{
           ev()!.status === 'completed'
-            ? 'No players joined this event.'
-            : 'No players yet. Be the first to join!'
+            ? i18n.t('standings.noPlayersEnded')
+            : i18n.t('standings.noPlayers')
         }}
       }
     </p>
@@ -254,9 +254,11 @@
               <td class="col-pts" data-rotulo="Pts">
                 <strong class="pts-val">{{ player.points }}</strong>
               </td>
-              <td class="col-tb tiebreaker-cell" data-rotulo="MW | OMW | GW | OGW">
-                {{ tiebreakers(player).mw }} | {{ tiebreakers(player).omw }} |
-                {{ tiebreakers(player).gw }} | {{ tiebreakers(player).ogw }}
+              <td class="col-tb tiebreaker-cell">
+                <span class="tb"><span class="tb-k">MW</span>{{ tiebreakers(player).mw }}</span
+                ><span class="tb"><span class="tb-k">OMW</span>{{ tiebreakers(player).omw }}</span
+                ><span class="tb"><span class="tb-k">GW</span>{{ tiebreakers(player).gw }}</span
+                ><span class="tb"><span class="tb-k">OGW</span>{{ tiebreakers(player).ogw }}</span>
               </td>
               @if (isOwner()) {
                 <td class="col-actions actions-cell">

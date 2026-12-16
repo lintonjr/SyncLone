@@ -25,15 +25,22 @@
             <h3>{{ l.name }}</h3>
             <p class="league-meta">
               {{ i18n.t('league.organizedBy', { quem: l.owner_name ?? '' }) }} &nbsp;•&nbsp;
-              {{ i18n.t('league.eventsCount', { n: l.event_count ?? 0 }) }}
+              {{
+                l.event_count === 1
+                  ? i18n.t('league.eventsCountOne')
+                  : i18n.t('league.eventsCount', { n: l.event_count ?? 0 })
+              }}
             </p>
           </div>
           <span
             class="badge"
             [class.badge-purple]="l.playoff_counts"
             [class.badge-yellow]="!l.playoff_counts"
+            [title]="
+              i18n.t(l.playoff_counts ? 'league.playoffsContam' : 'league.playoffsNaoContam')
+            "
           >
-            {{ l.playoff_counts ? 'Playoffs count' : 'Playoffs excluded' }}
+            {{ i18n.t(l.playoff_counts ? 'league.playoffsBadgeSim' : 'league.playoffsBadgeNao') }}
           </span>
         </a>
       }

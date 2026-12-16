@@ -60,4 +60,24 @@ describe('i18n', () => {
       .map((k) => `${k}: pt=[${params(PT_BR[k])}] en=[${params(EN[k])}]`);
     expect(divergentes).toEqual([]);
   });
+
+  it('singular: com n = 1, a chave irmã "#1" responde no lugar do plural', () => {
+    // "1 avaliação(ões)" e "Resultados (1 rodadas)" apareciam assim na tela.
+    const singulares = Object.keys(PT_BR).filter((k) => k.endsWith('#1'));
+    expect(singulares.length).toBeGreaterThan(0);
+
+    // toda chave de singular precisa do plural correspondente, nos dois idiomas
+    const orfas = singulares
+      .map((k) => k.slice(0, -2))
+      .filter((base) => !(base in PT_BR) || !(base in EN));
+    expect(orfas).toEqual([]);
+
+    // e o singular existe nos dois idiomas, senão a tela troca de forma pela metade
+    const soNumIdioma = singulares.filter((k) => !(k in EN));
+    expect(soNumIdioma).toEqual([]);
+
+    // nenhum singular deve carregar "(s)" — é justamente o que ele vem resolver
+    const comParenteses = singulares.filter((k) => /\((s|es|ões)\)/.test(PT_BR[k]));
+    expect(comParenteses).toEqual([]);
+  });
 });

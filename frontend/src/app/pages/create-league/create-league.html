@@ -1,5 +1,7 @@
 <div class="create-page">
-  <h1 class="page-title">{{ isEditMode ? 'Edit League' : 'Create League' }}</h1>
+  <h1 class="page-title">
+    {{ isEditMode ? i18n.t('league.editTitle') : i18n.t('league.createTitle') }}
+  </h1>
 
   @if (error()) {
     <div class="error-msg">{{ error() }}</div>
@@ -65,7 +67,7 @@
       @if (loading()) {
         <span class="spinner-sm"></span>
       }
-      {{ isEditMode ? 'Save Changes' : 'Create League' }}
+      {{ isEditMode ? i18n.t('common.save') : i18n.t('league.createTitle') }}
     </button>
   </div>
 </div>
