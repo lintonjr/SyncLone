@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
+import { ArnFormat, CfnOutput, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
@@ -209,6 +209,34 @@ export class AppStack extends Stack {
 
     // ses:SendEmail e ses:SendRawEmail, escopados à ARN desta identidade — não `*`.
     identidadeEmail.grantSendEmail(taskDef.taskRole);
+
+    /**
+     * E a mesma permissão sobre o configuration set.
+     *
+     * `grantSendEmail` cobre só a identidade, e enviar **com** configuration set
+     * é autorizado contra os dois recursos. Sem esta declaração o primeiro envio
+     * em produção voltou:
+     *
+     *   AccessDeniedException: not authorized to perform 'ses:SendEmail'
+     *   on resource '...:configuration-set/EmailConfig...'
+     *
+     * O construct não expõe a ARN do conjunto nem um `grant`, então ela é montada
+     * aqui — escopada ao conjunto deste projeto, nunca `*`.
+     */
+    taskDef.taskRole.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        sid: 'EnviarPeloConjunto',
+        actions: ['ses:SendEmail', 'ses:SendRawEmail'],
+        resources: [
+          Stack.of(this).formatArn({
+            service: 'ses',
+            resource: 'configuration-set',
+            resourceName: conjuntoEmail.configurationSetName,
+            arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+          }),
+        ],
+      })
+    );
 
     /**
      * DMARC, em modo só-observa.

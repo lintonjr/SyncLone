@@ -60,10 +60,16 @@ test('email: a task manda e-mail só pela identidade dela, nunca por `*`', () =>
     .flatMap((p) => p.Properties.PolicyDocument.Statement as any[])
     .filter((s) => json(s.Action).includes('ses:'));
 
-  assert.equal(ses.length, 1);
-  assert.deepEqual(ses[0].Action, ['ses:SendEmail', 'ses:SendRawEmail']);
-  assert.match(json(ses[0].Resource), /:ses:us-east-2:111122223333:identity\//);
-  assert.notEqual(ses[0].Resource, '*');
+  // Dois recursos, nao um: enviar COM configuration set e autorizado contra a
+  // identidade E contra o conjunto. Faltando o segundo, o primeiro envio em
+  // producao voltou AccessDenied.
+  assert.equal(ses.length, 2);
+  for (const s of ses) {
+    assert.deepEqual(s.Action, ['ses:SendEmail', 'ses:SendRawEmail']);
+    assert.notEqual(s.Resource, '*');
+  }
+  assert.ok(ses.some((s) => json(s.Resource).includes(':ses:us-east-2:111122223333:identity/')));
+  assert.ok(ses.some((s) => json(s.Resource).includes(':ses:us-east-2:111122223333:configuration-set/')));
 });
 
 test('email: o backend recebe o remetente, derivado da zona', () => {
