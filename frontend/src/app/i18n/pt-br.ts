@@ -167,6 +167,7 @@ export const PT_BR: Record<string, string> = {
   'api.roleUnchanged': 'Esta conta já está nesse papel',
   'api.roundNotFound': 'Rodada não encontrada',
   'api.semRetorno': 'Este status não tem volta.',
+  'api.resetInvalido': 'Este link expirou ou já foi usado. Peça um novo.',
   'api.senhaAtualErrada': 'A senha atual não confere',
   'api.sessionExpired': 'Sua sessão não é mais válida — entre de novo',
   'api.statusInvalido': 'Esta ação não vale para o status atual da avaliação.',
@@ -840,6 +841,13 @@ export const PT_BR: Record<string, string> = {
   'role.admin': 'Administrador',
   'role.organizer': 'Organizador',
   'role.player': 'Jogador',
+  'reset.entrar': 'Ir para o login',
+  'reset.explicacao': 'Escolha a senha que você vai usar a partir de agora.',
+  'reset.pronto': 'Senha alterada. Entre com ela para continuar.',
+  'reset.salvar': 'Salvar nova senha',
+  'reset.semToken':
+    'Este endereço não tem um link de redefinição válido. Peça um novo na tela de login.',
+  'reset.titulo': 'Escolher uma senha nova',
   'senha.curta': 'A senha precisa de pelo menos 6 caracteres.',
   'senha.explicacao':
     'A senha atual foi criada por um administrador e alguém além de você a conhece. Escolha uma nova para continuar.',

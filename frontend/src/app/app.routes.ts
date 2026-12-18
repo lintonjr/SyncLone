@@ -21,6 +21,13 @@ export const routes: Routes = [
       import('./pages/forgot-password/forgot-password').then((m) => m.ForgotPasswordComponent),
   },
   {
+    // Pública, e sem guard nenhum: é a tela de quem NÃO consegue entrar. Quem
+    // autoriza é o token que veio no link do e-mail, e quem o confere é o servidor.
+    path: 'reset-password',
+    loadComponent: () =>
+      import('./pages/reset-password/reset-password').then((m) => m.ResetPasswordComponent),
+  },
+  {
     // Enquanto a senha temporária não for trocada, o guard traz toda rota para cá.
     path: 'nova-senha',
     loadComponent: () => import('./pages/nova-senha/nova-senha').then((m) => m.NovaSenhaComponent),

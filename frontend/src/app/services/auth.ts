@@ -119,6 +119,21 @@ export class AuthService {
       .pipe(tap(({ token, user }) => this.persist(token, user)));
   }
 
+  /**
+   * Consome o link do e-mail e grava a senha nova.
+   *
+   * Sem cabeçalho de autenticação de propósito: é para quem não consegue entrar.
+   * Quem autoriza é o token do link. E a resposta não traz sessão — ter acesso ao
+   * e-mail não é a mesma coisa que ter provado ser o dono da conta, então o passo
+   * seguinte é entrar pela tela de login com a senha recém-escolhida.
+   */
+  redefinirSenha(token: string, nova: string) {
+    return this.http.post<{ ok: boolean }>(`${this.API}/reset-password`, {
+      token,
+      nova_senha: nova,
+    });
+  }
+
   forgotPassword(email: string) {
     return this.http.post(`${this.API}/forgot-password`, { email });
   }
