@@ -1,5 +1,15 @@
 const router = require('express').Router();
 
+/**
+ * O nome do produto, como o cliente o conhece.
+ *
+ * Fica numa constante porque os identificadores do repositório dizem outra coisa
+ * — as stacks, o banco e os pacotes são `manasync`, o clone de origem — e um
+ * e-mail que não nomeia a loja tem a forma exata de um golpe de phishing. Quem
+ * rebatizar o produto acha esta linha por aqui.
+ */
+const LOJA = 'MercadiaStore';
+
 /** O que de um usuário pode ir para o cliente. `password_hash` nunca entra. */
 const usuarioPublico = (u) => ({
   id: u.id,
@@ -92,13 +102,40 @@ router.post('/login', credentialLimiter, validate(schemas.login), asyncHandler(a
  *
  * A resposta é a mesma frase em todos os casos — conta que existe, conta que não
  * existe, conta desativada. Distinguir transformaria esta rota num verificador de
- * quem tem conta na loja, e ela é pública. O `credentialLimiter` por IP e e-mail
- * já estava aqui e continua: é ele que impede varrer uma lista de endereços.
+ * quem tem conta na loja, e ela é pública.
+ *
+ * E a resposta sai **antes** de qualquer trabalho, de propósito. A frase igual
+ * não bastava: conta inexistente voltava numa consulta, conta existente voltava
+ * depois de duas escritas e de uma chamada de rede ao SES. Centenas de
+ * milissegundos de diferença, que um script que cronometre mil endereços lê sem
+ * errar. E o limitador não cobre isso — a chave dele é IP mais e-mail, então cada
+ * endereço testado estreia um orçamento novo. Ele barra martelar uma conta, não
+ * varrer uma lista.
+ *
+ * Respondendo primeiro, o tempo até o primeiro byte é o mesmo para todo mundo, e
+ * o que acontece depois é invisível de fora.
  */
 router.post('/forgot-password', credentialLimiter, validate(schemas.forgotPassword), asyncHandler(async (req, res) => {
-  const resposta = { message: 'If that email exists, a reset link was sent.' };
-  const user = await db.get('SELECT id, email, status FROM users WHERE email = ?', [req.body.email]);
-  if (!user || !contaAtiva(user.status)) return res.json(resposta);
+  res.json({ message: 'If that email exists, a reset link was sent.' });
+
+  // Daqui para baixo a resposta já saiu. Nada pode lançar para o handler de erro:
+  // ele tentaria escrever num response fechado. Por isso o `catch` abraça tudo.
+  //
+  // O `await` fica: é ele que prende o trabalho ao tempo de vida da requisição,
+  // e o desligamento gracioso (lib/desligamento.js) espera as requisições em voo
+  // — sem ele, um deploy poderia matar o processo no meio de um envio.
+  await enviarLinkDeRedefinicao(req.body.email).catch((err) => {
+    console.error('[forgot-password] envio falhou', err);
+  });
+}));
+
+/**
+ * Grava o pedido e manda o e-mail. Não devolve nada, e falhar aqui não chega a
+ * quem pediu: a resposta já foi dada, e é a mesma em todos os casos.
+ */
+async function enviarLinkDeRedefinicao(email) {
+  const user = await db.get('SELECT id, email, status FROM users WHERE email = ?', [email]);
+  if (!user || !contaAtiva(user.status)) return;
 
   const pedido = novoPedido();
   await db.transaction(async (tx) => {
@@ -112,29 +149,21 @@ router.post('/forgot-password', credentialLimiter, validate(schemas.forgotPasswo
 
   // Depois do commit, e nunca dentro da transação: e-mail não tem rollback, e
   // mandar antes faria um link que talvez não exista chegar ao destinatário.
-  //
-  // Falha de envio não derruba a requisição. A resposta já é a mesma frase em
-  // todos os casos, então não há o que contar a quem pediu — e uma queda do SES
-  // não pode virar erro 500 na tela. O token simplesmente vence sem uso.
-  try {
-    await obterEmail().enviar({
-      para: user.email,
-      assunto: 'Redefinir a sua senha',
-      texto: [
-        'Alguem pediu para redefinir a senha desta conta.',
-        '',
-        `Para escolher uma senha nova, abra: ${linkDeRedefinicao(appUrl(), pedido.token)}`,
-        '',
-        'O link vale por uma hora e so pode ser usado uma vez.',
-        'Se nao foi voce quem pediu, ignore este e-mail: a senha atual continua valendo.',
-      ].join('\n'),
-    });
-  } catch (err) {
-    console.error('[forgot-password] envio falhou', err);
-  }
-
-  res.json(resposta);
-}));
+  await obterEmail().enviar({
+    para: user.email,
+    assunto: `Redefinir a sua senha na ${LOJA}`,
+    texto: [
+      `Alguém pediu para redefinir a senha da sua conta na ${LOJA}.`,
+      '',
+      'Para escolher uma senha nova, abra este link:',
+      linkDeRedefinicao(appUrl(), pedido.token),
+      '',
+      'O link vale por uma hora e só pode ser usado uma vez.',
+      '',
+      'Se não foi você quem pediu, pode ignorar este e-mail: a sua senha atual continua valendo.',
+    ].join('\n'),
+  });
+}
 
 /**
  * Consumir o link e trocar a senha.

@@ -812,8 +812,15 @@ RMAIL="rec$S@t.local"; reg "Recupera Senha" "$RMAIL"
 # A resposta e a mesma frase para conta que existe e conta que nao existe: senao
 # a rota vira um verificador de quem tem conta na loja.
 R1=$(body -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"naoexiste$S@t.local\"}" | jqp 'd["message"]')
+# Conta quantos links ja passaram pelo log antes do pedido: a resposta agora sai
+# ANTES do trabalho (anti-enumeracao, ver routes/auth.js), entao o e-mail aparece
+# alguns milissegundos depois dela. Esperar por CONDICAO e nao por tempo fixo e o
+# que mantem isto estavel num runner lento.
+TOKS_ANTES=$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'token=')
 R2=$(body -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"$RMAIL\"}" | jqp 'd["message"]')
 chk "conta que existe e que nao existe dao a mesma resposta" "$R1" "$R2"
+espere 15 "o e-mail com o link saiu depois da resposta" \
+  "[ \$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'token=') -gt $TOKS_ANTES ]"
 
 # O token em claro nunca vai para o banco: la fica so o SHA-256 em hex.
 chk "o banco guarda um resumo de 64 hex" \
@@ -822,10 +829,15 @@ chk "o banco guarda um resumo de 64 hex" \
 
 # O link em si sai pelo log, que e onde o modo de desenvolvimento "envia".
 RTOK=$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -o 'token=[A-Za-z0-9_-]*' | tail -1 | cut -d= -f2)
-chk "o e-mail saiu com um link" "$([ -n "$RTOK" ] && echo sim || echo nao)" "sim"
+chk "e o link veio completo" "${#RTOK}" "43"
 chk "e o token do link nao e o que esta no banco" \
   "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
      "SELECT COUNT(*) FROM password_resets WHERE token_hash = '$RTOK';" 2>/dev/null | tr -d '\r')" "0"
+
+chk "o e-mail nomeia a loja, para nao parecer phishing" \
+  "$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'conta na MercadiaStore')" "1"
+chk "e esta escrito em portugues de verdade" \
+  "$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'Alguém pediu')" "1"
 
 chk "token inventado nao redefine nada" \
   "$(body -X POST $API/auth/reset-password -H 'Content-Type: application/json' -d '{"token":"inventado","nova_senha":"Nova12345"}' | jqp 'd["code"]')" "api.resetInvalido"
