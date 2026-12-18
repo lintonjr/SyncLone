@@ -210,6 +210,55 @@ export class AppStack extends Stack {
     // ses:SendEmail e ses:SendRawEmail, escopados à ARN desta identidade — não `*`.
     identidadeEmail.grantSendEmail(taskDef.taskRole);
 
+    /**
+     * DMARC, em modo só-observa.
+     *
+     * DKIM e SPF já estão certos e alinhados — a assinatura é
+     * `d=mercadiastore.online` e o MAIL FROM é um subdomínio dela —, então o
+     * domínio já passaria na checagem. O que faltava era dizer isso: sem registro
+     * de DMARC, Gmail e Outlook tratam o remetente com mais desconfiança do que
+     * precisariam, e um link de redefinição de senha no spam é um cliente perdido.
+     *
+     * `p=none` de propósito: ele não manda ninguém rejeitar nada, só declara a
+     * política. Apertar para `quarantine` é decisão de depois de ver que não há
+     * envio legítimo falhando.
+     *
+     * Sem `rua`. Relatório para um endereço fora do domínio exige que o domínio
+     * de destino publique `mercadiastore.online._report._dmarc.<destino>`
+     * (RFC 7489 §7.1), e o gmail.com não publica isso para domínio arbitrário —
+     * um `rua` apontando para lá seria ignorado pelos relatores que seguem a
+     * especificação. Enquanto o domínio não receber e-mail, não há para onde
+     * mandar relatório, e prometer um que não chega é pior que não prometer.
+     */
+    new route53.TxtRecord(this, 'Dmarc', {
+      zone: zonaEmail,
+      recordName: '_dmarc',
+      values: ['v=DMARC1; p=none;'],
+      ttl: Duration.hours(1),
+    });
+
+    /**
+     * MX nulo na raiz: este domínio não recebe e-mail, e diz isso.
+     *
+     * Havia um `0 mercadiastore.online` aqui, resíduo da migração da HostGator —
+     * um MX apontando para o próprio domínio, cujo A é a distribuição do
+     * CloudFront. Ou seja, um registro dizendo "aceito e-mail" apontando para um
+     * servidor web.
+     *
+     * Apagar e não pôr nada seria pior: sem MX, o remetente cai no MX implícito
+     * da RFC 5321 e tenta o A mesmo assim. `0 .` é a forma de dizer que não há
+     * servidor nenhum (RFC 7505), o que encerra a tentativa na origem e é um
+     * sinal a favor em filtro de spam.
+     *
+     * Quem responde ao e-mail da plataforma é atendido pelo `Reply-To`, que
+     * aponta para fora do domínio.
+     */
+    new route53.MxRecord(this, 'SemRecebimento', {
+      zone: zonaEmail,
+      values: [{ priority: 0, hostName: '.' }],
+      ttl: Duration.hours(1),
+    });
+
     this.servico = new ecs.FargateService(this, 'Servico', {
       cluster,
       taskDefinition: taskDef,

@@ -81,3 +81,20 @@ test('email: o backend sabe o proprio endereco publico, para montar o link', () 
   // backend não conhecia o próprio domínio por nenhuma outra variável.
   assert.equal(ambiente(container).APP_URL, 'https://app.mercadiastore.online');
 });
+
+test('email: DMARC publicado, em modo so-observa e sem relatorio que nao chega', () => {
+  const dmarc = registros.find((r) => r.Properties.Name === '_dmarc.mercadiastore.online.');
+  assert.equal(dmarc.Properties.Type, 'TXT');
+  // `p=none` não manda ninguém rejeitar nada: só declara a política.
+  assert.deepEqual(dmarc.Properties.ResourceRecords, ['"v=DMARC1; p=none;"']);
+  // Sem `rua`: relatório para fora do domínio exige autorização do destino
+  // (RFC 7489 §7.1), que o gmail.com não publica — seria promessa não cumprida.
+  assert.doesNotMatch(json(dmarc.Properties.ResourceRecords), /rua=/);
+});
+
+test('email: a raiz do dominio diz que nao recebe e-mail', () => {
+  const raiz = registros.find((r) => r.Properties.Name === 'mercadiastore.online.' && r.Properties.Type === 'MX');
+  // `0 .` (RFC 7505) encerra a tentativa na origem. Sem MX nenhum, o remetente
+  // cairia no MX implícito e tentaria o A — que é o CloudFront.
+  assert.deepEqual(raiz.Properties.ResourceRecords, ['0 .']);
+});
