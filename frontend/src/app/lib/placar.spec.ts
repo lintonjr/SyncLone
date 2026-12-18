@@ -1,10 +1,4 @@
-import {
-  EMPATES,
-  VITORIAS,
-  placarPorAssento,
-  resultadoDoPlacar,
-  rotuloDoPlacar,
-} from './placar';
+import { EMPATES, VITORIAS, placarPorAssento, resultadoDoPlacar, rotuloDoPlacar } from './placar';
 
 /**
  * Este arquivo é a metade cliente de uma regra que vive nos dois lados. A outra

@@ -135,17 +135,42 @@ describe('LeagueDetailComponent — time da liga', () => {
 describe('LeagueDetailComponent — ponto extra por torneio', () => {
   const classificacao = [
     // Jogou 3, deu drop em 1: o bônus conta os 4, os pontos de mesa só os 3.
-    { user_id: 'ana', display_name: 'Ana', points: 33, wins: 7, losses: 2, draws: 0, events_played: 3, events_bonus: 4, bonus: 12 },
-    { user_id: 'bia', display_name: 'Bia', points: 24, wins: 6, losses: 3, draws: 0, events_played: 3, events_bonus: 3, bonus: 9 },
+    {
+      user_id: 'ana',
+      display_name: 'Ana',
+      points: 33,
+      wins: 7,
+      losses: 2,
+      draws: 0,
+      events_played: 3,
+      events_bonus: 4,
+      bonus: 12,
+    },
+    {
+      user_id: 'bia',
+      display_name: 'Bia',
+      points: 24,
+      wins: 6,
+      losses: 3,
+      draws: 0,
+      events_played: 3,
+      events_bonus: 3,
+      bonus: 9,
+    },
   ];
 
   it('sem bônus, a tabela é a de antes: nenhuma coluna a mais', async () => {
-    const { html } = await montar(null, umaLiga({
-      pontos_extra: 0,
-      standings: [{ ...classificacao[1], bonus: 0, events_bonus: 0, points: 15 }],
-    }));
+    const { html } = await montar(
+      null,
+      umaLiga({
+        pontos_extra: 0,
+        standings: [{ ...classificacao[1], bonus: 0, events_bonus: 0, points: 15 }],
+      }),
+    );
 
-    const cabecalhos = [...html.querySelectorAll('.standings-table th')].map((t) => t.textContent?.trim());
+    const cabecalhos = [...html.querySelectorAll('.standings-table th')].map((t) =>
+      t.textContent?.trim(),
+    );
     expect(cabecalhos).toEqual(['Posição', 'Jogador', 'Eventos', 'W', 'L', 'D', 'Pts']);
     expect(html.querySelector('.bonus-cell')).toBeFalsy();
   });
@@ -153,15 +178,18 @@ describe('LeagueDetailComponent — ponto extra por torneio', () => {
   it('com bônus, a coluna aparece e o total já traz o bônus dentro', async () => {
     const { html } = await montar(null, umaLiga({ pontos_extra: 3, standings: classificacao }));
 
-    const cabecalhos = [...html.querySelectorAll('.standings-table th')].map((t) => t.textContent?.trim());
+    const cabecalhos = [...html.querySelectorAll('.standings-table th')].map((t) =>
+      t.textContent?.trim(),
+    );
     expect(cabecalhos).toEqual(['Posição', 'Jogador', 'Eventos', 'W', 'L', 'D', 'Bônus', 'Pts']);
 
     const bonus = [...html.querySelectorAll('.bonus-cell')].map((c) => c.textContent?.trim());
     expect(bonus).toEqual(['+12', '+9']);
 
     // `points` é o total: quem lê a tabela vê o número que vale, não a parte de mesa.
-    const pontos = [...html.querySelectorAll('.standings-table tbody tr')]
-      .map((tr) => tr.querySelector('td:last-child')?.textContent?.trim());
+    const pontos = [...html.querySelectorAll('.standings-table tbody tr')].map((tr) =>
+      tr.querySelector('td:last-child')?.textContent?.trim(),
+    );
     expect(pontos).toEqual(['33', '24']);
   });
 
@@ -172,7 +200,8 @@ describe('LeagueDetailComponent — ponto extra por torneio', () => {
     // um. É por isso que o título existe — senão a conta não fecharia na tela.
     const primeira = html.querySelectorAll('.standings-table tbody tr')[0];
     expect(primeira.querySelector('td[data-rotulo="Eventos"]')?.textContent?.trim()).toBe('3');
-    expect(primeira.querySelector('.bonus-cell')?.getAttribute('title')).toBe('4 torneio(s) × 3 ponto(s)');
+    expect(primeira.querySelector('.bonus-cell')?.getAttribute('title')).toBe(
+      '4 torneio(s) × 3 ponto(s)',
+    );
   });
 });
-

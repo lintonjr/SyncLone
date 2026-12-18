@@ -3,7 +3,13 @@ import { CommonModule } from '@angular/common';
 import { Pairing } from '../../services/event';
 import { podPlayers } from '../event-detail/pod-view';
 import { I18nService } from '../../i18n/i18n';
-import { EMPATES, VITORIAS, OpcaoDePlacar, placarPorAssento, rotuloDoPlacar } from '../../lib/placar';
+import {
+  EMPATES,
+  VITORIAS,
+  OpcaoDePlacar,
+  placarPorAssento,
+  rotuloDoPlacar,
+} from '../../lib/placar';
 
 /** Quem venceu a mesa, e com que placar por games. */
 export interface ResultadoEscolhido {

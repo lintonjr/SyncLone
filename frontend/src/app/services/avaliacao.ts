@@ -137,8 +137,12 @@ export class AvaliacaoService {
     return this.http.post<AvaliacaoDetalhe>(
       `${this.API}/${id}/avaliar`,
       {
-        link_avaliacao, valor, percentual_credito, percentual_pix,
-        valor_extra, justificativa_extra,
+        link_avaliacao,
+        valor,
+        percentual_credito,
+        percentual_pix,
+        valor_extra,
+        justificativa_extra,
       },
       { headers: this.headers() },
     );

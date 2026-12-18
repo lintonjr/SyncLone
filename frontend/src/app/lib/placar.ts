@@ -61,10 +61,7 @@ export function resultadoDoPlacar(p1: number, p2: number): 'player1' | 'player2'
 }
 
 /** O rótulo do placar já registrado numa mesa, ou null quando não há. */
-export function rotuloDoPlacar(
-  p1?: number | null,
-  p2?: number | null,
-): string | null {
+export function rotuloDoPlacar(p1?: number | null, p2?: number | null): string | null {
   if (p1 === null || p1 === undefined) return null;
   if (p2 === null || p2 === undefined) return null;
   return `${p1}-${p2}`;

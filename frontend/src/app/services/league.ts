@@ -97,7 +97,10 @@ export class LeagueService {
     return this.http.post<League>(this.API, payload, { headers: this.authHeaders() });
   }
 
-  updateLeague(id: string, payload: { name: string; playoff_counts: boolean; pontos_extra: number }) {
+  updateLeague(
+    id: string,
+    payload: { name: string; playoff_counts: boolean; pontos_extra: number },
+  ) {
     return this.http.put<League>(`${this.API}/${id}`, payload, { headers: this.authHeaders() });
   }
 

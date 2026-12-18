@@ -283,9 +283,15 @@ describe('EventStandingsComponent · formatos de time', () => {
     it('diz que a pessoa saiu por conta própria, e quando', () => {
       const html = comRemovido([
         {
-          id: 'h1', event_player_id: 'p9', display_name: 'Gabriel Padinha',
-          acao: 'saiu', de: 'active', para: 'dropped', motivo: null,
-          created_at: '2026-10-31T22:47:00.000Z', autor: 'Gabriel Padinha',
+          id: 'h1',
+          event_player_id: 'p9',
+          display_name: 'Gabriel Padinha',
+          acao: 'saiu',
+          de: 'active',
+          para: 'dropped',
+          motivo: null,
+          created_at: '2026-10-31T22:47:00.000Z',
+          autor: 'Gabriel Padinha',
         },
       ]);
       expect(html.querySelector('.dropped-origem')?.textContent).toContain('saiu');
@@ -296,9 +302,15 @@ describe('EventStandingsComponent · formatos de time', () => {
     it('e nomeia o organizador quando foi ele quem tirou', () => {
       const html = comRemovido([
         {
-          id: 'h1', event_player_id: 'p9', display_name: 'Gabriel Padinha',
-          acao: 'removido', de: 'active', para: 'dropped', motivo: null,
-          created_at: '2026-10-31T22:47:00.000Z', autor: 'Anthasto',
+          id: 'h1',
+          event_player_id: 'p9',
+          display_name: 'Gabriel Padinha',
+          acao: 'removido',
+          de: 'active',
+          para: 'dropped',
+          motivo: null,
+          created_at: '2026-10-31T22:47:00.000Z',
+          autor: 'Anthasto',
         },
       ]);
       expect(html.querySelector('.dropped-origem')?.textContent).toContain('Anthasto');
@@ -334,13 +346,18 @@ describe('EventStandingsComponent · formatos de time', () => {
       // Precisa de alguém ativo: a caixa dos removidos vive dentro do bloco da
       // tabela, que não renderiza sem jogador ativo — o mesmo detalhe que já
       // deixou a fila de aprovação inalcançável (primeiro teste deste arquivo).
-      fixture.componentRef.setInput('ev', umEvento({ players: [umJogador({ id: 'p1' }), PADINHA] }));
+      fixture.componentRef.setInput(
+        'ev',
+        umEvento({ players: [umJogador({ id: 'p1' }), PADINHA] }),
+      );
       fixture.componentRef.setInput('isOwner', true);
       fixture.detectChanges();
 
       const pedidos: string[] = [];
       fixture.componentInstance.restore.subscribe((id) => pedidos.push(id));
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-restore')!.click();
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.btn-restore')!
+        .click();
 
       expect(pedidos).toEqual(['p9']);
     });

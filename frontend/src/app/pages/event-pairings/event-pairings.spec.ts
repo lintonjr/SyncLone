@@ -189,14 +189,52 @@ describe('EventPairingsComponent — cartel', () => {
     const r3 = umaRodada({ id: 'r3', round_number: 3, status: 'active' });
     const mesas: Pairing[] = [
       // R1: Ana vence Bruno; Carla empata com Diego; Elisa leva bye
-      umaMesa({ id: 'm1', round_id: 'r1', player1_id: 'ana', player2_id: 'bruno', result: 'player1' }),
-      umaMesa({ id: 'm2', round_id: 'r1', player1_id: 'carla', player2_id: 'diego', result: 'draw' }),
-      umaMesa({ id: 'm3', round_id: 'r1', player1_id: 'elisa', player2_id: undefined, result: 'bye' }),
+      umaMesa({
+        id: 'm1',
+        round_id: 'r1',
+        player1_id: 'ana',
+        player2_id: 'bruno',
+        result: 'player1',
+      }),
+      umaMesa({
+        id: 'm2',
+        round_id: 'r1',
+        player1_id: 'carla',
+        player2_id: 'diego',
+        result: 'draw',
+      }),
+      umaMesa({
+        id: 'm3',
+        round_id: 'r1',
+        player1_id: 'elisa',
+        player2_id: undefined,
+        result: 'bye',
+      }),
       // R2: Ana vence Carla; Bruno vence Diego
-      umaMesa({ id: 'm4', round_id: 'r2', player1_id: 'ana', player2_id: 'carla', result: 'player1' }),
-      umaMesa({ id: 'm5', round_id: 'r2', player1_id: 'bruno', player2_id: 'diego', result: 'player1' }),
+      umaMesa({
+        id: 'm4',
+        round_id: 'r2',
+        player1_id: 'ana',
+        player2_id: 'carla',
+        result: 'player1',
+      }),
+      umaMesa({
+        id: 'm5',
+        round_id: 'r2',
+        player1_id: 'bruno',
+        player2_id: 'diego',
+        result: 'player1',
+      }),
       // R3: ainda sem resultado — é a rodada mostrada
-      umaMesa({ id: 'm6', round_id: 'r3', player1_id: 'ana', player2_id: 'bruno', p1_name: 'Ana', p2_name: 'Bruno', result: undefined }),
+      umaMesa({
+        id: 'm6',
+        round_id: 'r3',
+        player1_id: 'ana',
+        player2_id: 'bruno',
+        p1_name: 'Ana',
+        p2_name: 'Bruno',
+        result: undefined,
+      }),
     ];
     return { rounds: [r1, r2, r3], mesas, r3 };
   };
@@ -204,7 +242,10 @@ describe('EventPairingsComponent — cartel', () => {
   const montarCom = () => {
     const { rounds, mesas, r3 } = historico();
     const fixture = TestBed.createComponent(EventPairingsComponent);
-    fixture.componentRef.setInput('ev', umEvento({ pod_size: 2, rounds, pairings: mesas, current_round: 3 }));
+    fixture.componentRef.setInput(
+      'ev',
+      umEvento({ pod_size: 2, rounds, pairings: mesas, current_round: 3 }),
+    );
     fixture.componentRef.setInput('isOwner', true);
     fixture.componentRef.setInput('current', { round: r3, pairings: [mesas[5]] });
     fixture.detectChanges();
@@ -216,11 +257,11 @@ describe('EventPairingsComponent — cartel', () => {
     await fixture.whenStable();
     const c = fixture.componentInstance;
 
-    expect(c.cartel('ana')).toBe('2-0-0');    // venceu as duas
-    expect(c.cartel('bruno')).toBe('1-1-0');  // perdeu da Ana, venceu o Diego
-    expect(c.cartel('carla')).toBe('0-1-1');  // empate na 1, derrota na 2
-    expect(c.cartel('diego')).toBe('0-1-1');  // empate na 1, derrota na 2
-    expect(c.cartel('elisa')).toBe('1-0-0');  // o bye conta como vitória
+    expect(c.cartel('ana')).toBe('2-0-0'); // venceu as duas
+    expect(c.cartel('bruno')).toBe('1-1-0'); // perdeu da Ana, venceu o Diego
+    expect(c.cartel('carla')).toBe('0-1-1'); // empate na 1, derrota na 2
+    expect(c.cartel('diego')).toBe('0-1-1'); // empate na 1, derrota na 2
+    expect(c.cartel('elisa')).toBe('1-0-0'); // o bye conta como vitória
   });
 
   it('quem ainda não jogou aparece como 0-0-0, não em branco', async () => {
@@ -244,9 +285,15 @@ describe('EventPairingsComponent — cartel', () => {
     const { rounds, mesas, r3 } = historico();
     const decidida = { ...mesas[5], result: 'player1', result_status: 'confirmed' } as Pairing;
     const fixture = TestBed.createComponent(EventPairingsComponent);
-    fixture.componentRef.setInput('ev', umEvento({
-      pod_size: 2, rounds, pairings: [...mesas.slice(0, 5), decidida], current_round: 3,
-    }));
+    fixture.componentRef.setInput(
+      'ev',
+      umEvento({
+        pod_size: 2,
+        rounds,
+        pairings: [...mesas.slice(0, 5), decidida],
+        current_round: 3,
+      }),
+    );
     fixture.componentRef.setInput('isOwner', true);
     fixture.componentRef.setInput('current', { round: r3, pairings: [decidida] });
     fixture.detectChanges();
@@ -261,9 +308,15 @@ describe('EventPairingsComponent — cartel', () => {
     const { rounds, mesas, r3 } = historico();
     const pendente = { ...mesas[4], result_status: 'pending' } as Pairing;
     const fixture = TestBed.createComponent(EventPairingsComponent);
-    fixture.componentRef.setInput('ev', umEvento({
-      pod_size: 2, rounds, pairings: [...mesas.slice(0, 4), pendente, mesas[5]], current_round: 3,
-    }));
+    fixture.componentRef.setInput(
+      'ev',
+      umEvento({
+        pod_size: 2,
+        rounds,
+        pairings: [...mesas.slice(0, 4), pendente, mesas[5]],
+        current_round: 3,
+      }),
+    );
     fixture.componentRef.setInput('isOwner', true);
     fixture.componentRef.setInput('current', { round: r3, pairings: [mesas[5]] });
     fixture.detectChanges();

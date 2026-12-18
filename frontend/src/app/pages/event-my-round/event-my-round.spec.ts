@@ -129,9 +129,7 @@ describe('EventMyRoundComponent', () => {
       { round: umaRodada(), pairing: pod, myPlayer: eu },
     );
     await fixture.whenStable();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.self-report-placar'),
-    ).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.self-report-placar')).toBeNull();
   });
 
   it('o placar que o jogador escolhe vai nos assentos certos', async () => {
@@ -140,7 +138,8 @@ describe('EventMyRoundComponent', () => {
       { round: umaRodada(), pairing: umaMesa({ id: 'mesa-9' }), myPlayer: eu },
     );
     await fixture.whenStable();
-    const emitidos: { pairingId: string; result: string; games?: { p1: number; p2: number } }[] = [];
+    const emitidos: { pairingId: string; result: string; games?: { p1: number; p2: number } }[] =
+      [];
     fixture.componentInstance.report.subscribe((e) => emitidos.push(e));
 
     const doisUm = fixture.componentInstance.vitorias[1];
