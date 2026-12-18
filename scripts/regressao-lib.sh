@@ -35,5 +35,14 @@ espere() {
   return 0
 }
 
+# Dois pedidos ao mesmo tempo — a unica forma de provar uma trava.
+#
+#   paralelo body -X POST $API/events/$ID/rounds -H "Authorization: Bearer $T"
+#
+# Nao e espera por condicao: e disparo simultaneo. Sem isto, nenhum teste aqui
+# consegue distinguir "a rota confere antes de escrever" de "a rota trava a linha
+# que vai escrever", que e exatamente a diferenca entre os dois.
+paralelo() { for _ in 1 2; do "$@" >/dev/null 2>&1 & done; wait; }
+
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 body() { curl -s "$@"; }

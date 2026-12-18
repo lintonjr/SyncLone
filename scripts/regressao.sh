@@ -841,5 +841,35 @@ chk "a senha nova loga" \
 chk "o mesmo link nao serve duas vezes" \
   "$(body -X POST $API/auth/reset-password -H 'Content-Type: application/json' -d "{\"token\":\"$RTOK\",\"nova_senha\":\"Outra12345\"}" | jqp 'd["code"]')" "api.resetInvalido"
 
+sec "22. Duas chamadas simultaneas nao criam duas rodadas"
+# A rota lia o evento sem travar a linha e nao havia indice unico em
+# (event_id, round_number): dois pedidos ao mesmo tempo liam current_round=0, os
+# dois criavam a rodada 1, e a classificacao — que soma TODAS as mesas do evento
+# — dava os pontos dela duas vezes para todo mundo.
+CEV=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Corrida $S" -F "game=Magic" -F "date=2026-10-01T19:00:00Z" -F "points_win=3" | jqp 'd["id"]')
+for n in C1 C2 C3 C4; do body -X POST $API/events/$CEV/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"display_name\":\"$n\"}" >/dev/null; done
+
+# Guarda os dois codigos: e neles que o defeito aparece. O InnoDB detectava a
+# inversao de ordem de travas (insere em rounds, depois disputa a linha de events)
+# e matava uma das transacoes com ER_LOCK_DEADLOCK — 500 cru na tela de quem
+# organiza. Com o evento travado primeiro, a segunda espera, rele o contador e
+# recebe a recusa certa.
+( code -X POST $API/events/$CEV/rounds -H "Authorization: Bearer $OT" > $SP/c1.txt ) &
+( code -X POST $API/events/$CEV/rounds -H "Authorization: Bearer $OT" > $SP/c2.txt ) &
+wait
+chk "nenhuma das duas devolve erro de servidor" "$(cat $SP/c1.txt $SP/c2.txt | grep -c 500)" "0"
+chk "exatamente uma criou a rodada" "$(cat $SP/c1.txt $SP/c2.txt | grep -c 201)" "1"
+
+chk "duas chamadas, uma rodada no banco" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
+     "SELECT COUNT(*) FROM rounds WHERE event_id='$CEV';" 2>/dev/null | tr -d '\r')" "1"
+chk "e o contador do evento ficou em 1" "$(body $API/events/$CEV | jqp 'd["current_round"]')" "1"
+chk "quatro jogadores em duas mesas, nao quatro" "$(body $API/events/$CEV | jqp 'len(d["pairings"])')" "2"
+
+# E o estrago que isso causava, medido onde ele aparecia: na tabela.
+fecha $CEV
+chk "a vitoria da rodada vale 3 pontos, nao 6" \
+  "$(body $API/events/$CEV | jqp 'max(p["points"] for p in d["players"])')" "3"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

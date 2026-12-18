@@ -88,12 +88,22 @@ function playoffStageLabel(playerCount, podSize) {
 }
 
 /**
+ * `travar` pede o `FOR UPDATE`, e quem muda `current_round` precisa dele. Sem a
+ * trava, duas chamadas simultâneas à mesma rota inserem em `rounds` e só depois
+ * disputam a linha de `events` — ordem invertida entre duas tabelas, que o InnoDB
+ * resolve matando uma das transações: `ER_LOCK_DEADLOCK`, e um 500 cru na tela de
+ * quem organiza. Travando o evento primeiro, a ordem é sempre evento → rodada →
+ * mesa, a segunda chamada espera, relê o contador e recebe a recusa certa.
+ *
  * Carrega o evento e exige que quem chama o gerencie: quem o criou, ou o time da
  * liga dele (dono e co-organizadores — lib/equipeLiga.js). O time cuida de todos
  * os eventos da liga, inclusive os que outra pessoa criou, e de nenhum fora dela.
  */
-async function managedEvent(conn, eventId, userId) {
-  const event = await conn.get('SELECT * FROM events WHERE id = ?', [eventId]);
+async function managedEvent(conn, eventId, userId, { travar = false } = {}) {
+  const event = await conn.get(
+    `SELECT * FROM events WHERE id = ?${travar ? ' FOR UPDATE' : ''}`,
+    [eventId]
+  );
   if (!event) throw new HttpError(404, 'Event not found', 'api.eventNotFound');
   if (!gerenciaEvento(await papelDoUsuarioNoEvento(conn, event, userId))) {
     throw new HttpError(403, 'Forbidden', 'api.forbidden');
@@ -175,8 +185,8 @@ function assertReopenOnly(event, campos) {
 }
 
 // Convenience for the many organizer-only routes that also require a live event.
-async function liveManagedEvent(conn, eventId, userId) {
-  const event = await managedEvent(conn, eventId, userId);
+async function liveManagedEvent(conn, eventId, userId, opcoes) {
+  const event = await managedEvent(conn, eventId, userId, opcoes);
   assertNotFinished(event);
   return event;
 }
@@ -1215,7 +1225,9 @@ router.post('/:id/finish', auth, asyncHandler(async (req, res) => {
 // Auth: start next round, or advance the playoff bracket if the current round is a playoff round (owner only)
 router.post('/:id/rounds', auth, asyncHandler(async (req, res) => {
   const outcome = await db.transaction(async (tx) => {
-    const event = await liveManagedEvent(tx, req.params.id, req.user.id);
+    // Trava a linha do evento antes de qualquer escrita: esta rota muda
+    // `current_round`, e é a inversão de ordem que criava o impasse.
+    const event = await liveManagedEvent(tx, req.params.id, req.user.id, { travar: true });
 
     let currentRoundRow = null;
     if (event.current_round > 0) {
@@ -1410,7 +1422,8 @@ router.post('/:id/rounds', auth, asyncHandler(async (req, res) => {
 // Auth: start the playoff bracket (owner only) — seeds top N players by standings into a single-elimination round
 router.post('/:id/playoffs/start', auth, asyncHandler(async (req, res) => {
   const body = await db.transaction(async (tx) => {
-    const event = await liveManagedEvent(tx, req.params.id, req.user.id);
+    // Mesma razão da rota de rodadas: aqui também `current_round` avança.
+    const event = await liveManagedEvent(tx, req.params.id, req.user.id, { travar: true });
     if (!event.playoff_structure || event.playoff_structure === 'none')
       throw new HttpError(400, 'This event has no playoff structure configured');
 
@@ -1551,7 +1564,9 @@ router.post('/:id/rounds/:roundId/timer', auth, asyncHandler(async (req, res) =>
 // Auth: undo the latest round (owner only) — removes its pairings/results and reopens it for re-pairing
 router.post('/:id/rounds/undo', auth, asyncHandler(async (req, res) => {
   const updated = await db.transaction(async (tx) => {
-    const event = await managedEvent(tx, req.params.id, req.user.id);
+    // Desfazer também mexe no contador, e corre contra a criação da próxima
+    // rodada: sem a trava, uma apaga a rodada que a outra acabou de contar.
+    const event = await managedEvent(tx, req.params.id, req.user.id, { travar: true });
     if (event.current_round <= 0) throw new HttpError(400, 'No round to undo', 'api.noRoundToUndo');
 
     const round = await tx.get(
