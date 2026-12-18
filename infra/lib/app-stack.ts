@@ -9,7 +9,9 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as rds from 'aws-cdk-lib/aws-rds';
+import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as ses from 'aws-cdk-lib/aws-ses';
 import * as sns from 'aws-cdk-lib/aws-sns';
 import * as snsSubs from 'aws-cdk-lib/aws-sns-subscriptions';
 import { DockerImageAsset, NetworkMode, Platform } from 'aws-cdk-lib/aws-ecr-assets';
@@ -65,6 +67,10 @@ export class AppStack extends Stack {
 
     const bucketImagens = nomeBucketImagens(config.conta, config.regiao);
 
+    // Remetente derivado da zona: uma chave de contexto a menos para preencher
+    // e errar. A caixa não existe — quem responde é o Reply-To que o backend põe.
+    const remetente = `nao-responda@${config.zoneName}`;
+
     const taskDef = new ecs.FargateTaskDefinition(this, 'TaskDef', {
       cpu: TAMANHOS.fargate.cpu,
       memoryLimitMiB: TAMANHOS.fargate.memoryMiB,
@@ -117,6 +123,7 @@ export class AppStack extends Stack {
         VALKEY_CLUSTER: 'true',
         VALKEY_USER: USUARIO_VALKEY_APP,
         UPLOADS_BUCKET: bucketImagens,
+        EMAIL_REMETENTE: remetente,
       },
       secrets,
       /**
@@ -152,6 +159,51 @@ export class AppStack extends Stack {
       'O prefixo uploads/* é o escopo mínimo: cada imagem é um objeto novo com nome uuid.');
     reconhecer(taskDef, 'AwsSolutions-IAM5[Resource::*]', 'Execution role gerada pelo CDK: ecr:GetAuthorizationToken não aceita recurso específico.');
     reconhecer(taskDef, 'AwsSolutions-ECS2', 'Ambiente só com configuração não sensível; segredos vêm do Secrets Manager (`secrets`).');
+
+    /**
+     * E-mail transacional (recuperação de senha).
+     *
+     * A zona vem como `PublicHostedZone` e não como a `IHostedZone` que a
+     * edge-stack monta: é essa assinatura que faz o construct escrever sozinho os
+     * três CNAME do DKIM e, com `mailFromDomain`, o MX de retorno e o TXT de SPF.
+     * Sem ela, verificar o domínio viraria copiar token à mão a cada rotação.
+     */
+    const zonaEmail = route53.PublicHostedZone.fromPublicHostedZoneAttributes(this, 'ZonaEmail', {
+      hostedZoneId: config.hostedZoneId,
+      zoneName: config.zoneName,
+    });
+
+    /**
+     * Retorno e reclamação precisam ter destino, não sumir.
+     *
+     * `reputationMetrics` publica bounce e complaint como métrica no CloudWatch, e
+     * a lista de supressão para de insistir no mesmo endereço morto. É também o
+     * que torna defensável o pedido de saída da sandbox: conta sem isso é conta
+     * onde nada foi preparado.
+     *
+     * `REQUIRE` recusa entregar quando não há TLS com o servidor do destinatário,
+     * em vez de entregar em claro. Num e-mail de marketing isso custaria entrega;
+     * aqui o que viaja é um link que vale uma senha, e a troca é a certa.
+     */
+    const conjuntoEmail = new ses.ConfigurationSet(this, 'EmailConfig', {
+      reputationMetrics: true,
+      tlsPolicy: ses.ConfigurationSetTlsPolicy.REQUIRE,
+      suppressionReasons: ses.SuppressionReasons.BOUNCES_AND_COMPLAINTS,
+    });
+
+    /**
+     * O MAIL FROM próprio existe pelo alinhamento: sem ele o endereço de retorno
+     * é de um domínio da Amazon, e o SPF alinha com a Amazon em vez de com a
+     * loja — o que passa a importar no dia em que o domínio publicar DMARC.
+     */
+    const identidadeEmail = new ses.EmailIdentity(this, 'EmailIdentity', {
+      identity: ses.Identity.publicHostedZone(zonaEmail),
+      mailFromDomain: `bounce.${config.zoneName}`,
+      configurationSet: conjuntoEmail,
+    });
+
+    // ses:SendEmail e ses:SendRawEmail, escopados à ARN desta identidade — não `*`.
+    identidadeEmail.grantSendEmail(taskDef.taskRole);
 
     this.servico = new ecs.FargateService(this, 'Servico', {
       cluster,

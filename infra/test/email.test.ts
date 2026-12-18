@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { ambiente, json, montarTeste, unico } from './ajuda';
+
+/**
+ * E-mail transacional: a identidade do domínio, o endurecimento do envio e os
+ * registros de DNS que o construct escreve sozinho.
+ *
+ * Cada asserção aqui guarda uma decisão que custaria caro descobrir no primeiro
+ * envio real — e três delas guardam coisas que o CDK faz por baixo do pano, que
+ * é justamente o tipo de comportamento que some num upgrade sem ninguém notar.
+ */
+const { tpl } = montarTeste();
+const app = tpl.app;
+
+const identidade = unico(app, 'AWS::SES::EmailIdentity');
+const conjunto = unico(app, 'AWS::SES::ConfigurationSet');
+const registros = Object.values(app.findResources('AWS::Route53::RecordSet')) as any[];
+const container = unico(app, 'AWS::ECS::TaskDefinition').Properties.ContainerDefinitions[0];
+
+test('email: a identidade é a zona do projeto, com o configuration set junto', () => {
+  assert.equal(identidade.Properties.EmailIdentity, 'mercadiastore.online');
+  assert.ok(identidade.Properties.ConfigurationSetAttributes.ConfigurationSetName);
+});
+
+test('email: não entrega em claro — um link de senha exige TLS', () => {
+  // REQUIRE em vez do padrão: o que viaja é credencial, não propaganda.
+  assert.equal(conjunto.Properties.DeliveryOptions.TlsPolicy, 'REQUIRE');
+});
+
+test('email: retorno e reclamação têm destino', () => {
+  // Sem isto, bounce e complaint somem — e o pedido de saída da sandbox fica sem
+  // resposta para a pergunta que a AWS mais faz.
+  assert.equal(conjunto.Properties.ReputationOptions.ReputationMetricsEnabled, true);
+  assert.deepEqual(conjunto.Properties.SuppressionOptions.SuppressedReasons, ['BOUNCE', 'COMPLAINT']);
+});
+
+test('email: os três CNAME do DKIM nascem na zona, sem token copiado à mão', () => {
+  const dkim = registros.filter((r) => r.Properties.Type === 'CNAME'
+    && json(r.Properties.Name).includes('DkimDNSTokenName'));
+  assert.equal(dkim.length, 3);
+  for (const r of dkim) assert.equal(r.Properties.HostedZoneId, 'Z0TESTE00000000');
+});
+
+test('email: o MAIL FROM próprio alinha o SPF à loja, não à Amazon', () => {
+  const mx = registros.find((r) => r.Properties.Type === 'MX');
+  assert.equal(mx.Properties.Name, 'bounce.mercadiastore.online.');
+  // A região importa: endpoint de outra região seria tráfego cruzado silencioso.
+  assert.deepEqual(mx.Properties.ResourceRecords, ['10 feedback-smtp.us-east-2.amazonses.com']);
+
+  const spf = registros.find((r) => r.Properties.Type === 'TXT'
+    && json(r.Properties.ResourceRecords).includes('spf1'));
+  assert.equal(spf.Properties.Name, 'bounce.mercadiastore.online.');
+  assert.deepEqual(spf.Properties.ResourceRecords, ['"v=spf1 include:amazonses.com ~all"']);
+});
+
+test('email: a task manda e-mail só pela identidade dela, nunca por `*`', () => {
+  const politicas = Object.values(app.findResources('AWS::IAM::Policy')) as any[];
+  const ses = politicas
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as any[])
+    .filter((s) => json(s.Action).includes('ses:'));
+
+  assert.equal(ses.length, 1);
+  assert.deepEqual(ses[0].Action, ['ses:SendEmail', 'ses:SendRawEmail']);
+  assert.match(json(ses[0].Resource), /:ses:us-east-2:111122223333:identity\//);
+  assert.notEqual(ses[0].Resource, '*');
+});
+
+test('email: o backend recebe o remetente, derivado da zona', () => {
+  assert.equal(ambiente(container).EMAIL_REMETENTE, 'nao-responda@mercadiastore.online');
+});
