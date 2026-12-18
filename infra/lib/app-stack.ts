@@ -128,6 +128,7 @@ export class AppStack extends Stack {
         // nenhum caminho — `CORS_ORIGINS` é vazio em produção de propósito — e o
         // link de redefinição de senha precisa dele para existir.
         APP_URL: `https://${config.domainName}`,
+        EMAIL_RESPOSTA: config.emailResposta,
       },
       secrets,
       /**

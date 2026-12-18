@@ -327,6 +327,38 @@ function desligamentoConfig(env = process.env) {
   return { atrasoMs, limiteMs };
 }
 
+/**
+ * O endereço público da plataforma, como o visitante a vê.
+ *
+ * Existe porque o link de redefinição de senha precisa apontar para algum lugar,
+ * e o backend não conhecia o próprio domínio por caminho nenhum: `CORS_ORIGINS` é
+ * vazio em produção de propósito, já que SPA e API vivem na mesma origem.
+ *
+ * Fora de produção cai no `ng serve`, que é onde a tela roda na máquina de quem
+ * desenvolve. Em produção a ausência é erro de configuração, não um caso a
+ * adivinhar — um link apontando para localhost no e-mail de um cliente é pior do
+ * que o deploy não subir.
+ */
+function appUrl(env = process.env) {
+  const bruto = env.APP_URL?.trim();
+  if (!bruto) {
+    if (env.NODE_ENV === 'production') {
+      throw new Error('APP_URL é obrigatória em produção: é ela que forma o link de redefinição de senha');
+    }
+    return 'http://localhost:4200';
+  }
+  let url;
+  try {
+    url = new URL(bruto);
+  } catch {
+    throw new Error(`APP_URL precisa ser uma URL absoluta (veio "${bruto}")`);
+  }
+  if (url.protocol !== 'https:' && url.hostname !== 'localhost') {
+    throw new Error(`APP_URL precisa ser https fora de localhost (veio "${bruto}")`);
+  }
+  return bruto.replace(/\/+$/, '');
+}
+
 module.exports = {
   desligamentoConfig,
   TETO_DESLIGAMENTO_MS,
@@ -336,6 +368,7 @@ module.exports = {
   trustProxy,
   dbSsl,
   sseHeartbeatMs,
+  appUrl,
   jwtSecret,
   jwtExpiresIn,
   segredosOrigem,

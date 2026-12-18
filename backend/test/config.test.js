@@ -9,6 +9,7 @@ const {
   jwtExpiresIn,
   segredosOrigem,
   ORIGENS_DEV,
+  appUrl,
 } = require('../src/lib/config');
 
 // --- CORS ---
@@ -195,4 +196,20 @@ test('jwt: só dígitos é recusado (no jsonwebtoken seriam milissegundos)', () 
   for (const ruim of ['3600', '7 d', '7days', 'sete', '-1d']) {
     assert.throws(() => jwtExpiresIn({ JWT_EXPIRES_IN: ruim }), /unidade/, ruim);
   }
+});
+
+test('appUrl: fora de producao cai no ng serve', () => {
+  assert.equal(appUrl({}), 'http://localhost:4200');
+});
+
+test('appUrl: em producao a ausencia derruba a subida', () => {
+  // Um link apontando para localhost no e-mail de um cliente é pior do que o
+  // deploy não subir.
+  assert.throws(() => appUrl({ NODE_ENV: 'production' }), /APP_URL/);
+});
+
+test('appUrl: so https fora de localhost, e sem barra sobrando', () => {
+  assert.equal(appUrl({ APP_URL: 'https://app.mercadiastore.online/' }), 'https://app.mercadiastore.online');
+  assert.throws(() => appUrl({ APP_URL: 'http://exemplo.com' }), /https/);
+  assert.throws(() => appUrl({ APP_URL: 'nao-e-url' }), /URL absoluta/);
 });

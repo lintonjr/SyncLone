@@ -804,5 +804,42 @@ chk "a senha antiga nao loga mais" \
 chk "a senha nova loga" \
   "$(code -X POST $API/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$SMAIL\",\"password\":\"Senha54321\"}")" "200"
 
+sec "21. Recuperar a senha por e-mail"
+# A tela prometia um link e nao mandava nada: nao havia envio de e-mail no
+# sistema. Quem esquecia a senha so voltava pela mao do dono da loja.
+RMAIL="rec$S@t.local"; reg "Recupera Senha" "$RMAIL"
+
+# A resposta e a mesma frase para conta que existe e conta que nao existe: senao
+# a rota vira um verificador de quem tem conta na loja.
+R1=$(body -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"naoexiste$S@t.local\"}" | jqp 'd["message"]')
+R2=$(body -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"$RMAIL\"}" | jqp 'd["message"]')
+chk "conta que existe e que nao existe dao a mesma resposta" "$R1" "$R2"
+
+# O token em claro nunca vai para o banco: la fica so o SHA-256 em hex.
+chk "o banco guarda um resumo de 64 hex" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
+     "SELECT CHAR_LENGTH(token_hash) FROM password_resets ORDER BY created_at DESC LIMIT 1;" 2>/dev/null | tr -d '\r')" "64"
+
+# O link em si sai pelo log, que e onde o modo de desenvolvimento "envia".
+RTOK=$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -o 'token=[A-Za-z0-9_-]*' | tail -1 | cut -d= -f2)
+chk "o e-mail saiu com um link" "$([ -n "$RTOK" ] && echo sim || echo nao)" "sim"
+chk "e o token do link nao e o que esta no banco" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
+     "SELECT COUNT(*) FROM password_resets WHERE token_hash = '$RTOK';" 2>/dev/null | tr -d '\r')" "0"
+
+chk "token inventado nao redefine nada" \
+  "$(body -X POST $API/auth/reset-password -H 'Content-Type: application/json' -d '{"token":"inventado","nova_senha":"Nova12345"}' | jqp 'd["code"]')" "api.resetInvalido"
+
+chk "o link redefine a senha" \
+  "$(code -X POST $API/auth/reset-password -H 'Content-Type: application/json' -d "{\"token\":\"$RTOK\",\"nova_senha\":\"Nova12345\"}")" "200"
+chk "a senha antiga nao loga mais" \
+  "$(code -X POST $API/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$RMAIL\",\"password\":\"Senha12345\"}")" "401"
+chk "a senha nova loga" \
+  "$(code -X POST $API/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$RMAIL\",\"password\":\"Nova12345\"}")" "200"
+
+# Dois cliques no mesmo link do e-mail sao dois consumos do mesmo token.
+chk "o mesmo link nao serve duas vezes" \
+  "$(body -X POST $API/auth/reset-password -H 'Content-Type: application/json' -d "{\"token\":\"$RTOK\",\"nova_senha\":\"Outra12345\"}" | jqp 'd["code"]')" "api.resetInvalido"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

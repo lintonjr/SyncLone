@@ -14,6 +14,7 @@ export const CONTEXTO_TESTE: Record<string, unknown> = {
   'manasync:hostedZoneId': 'Z0TESTE00000000',
   'manasync:certificateArn': `arn:aws:acm:us-east-1:${CONTA_TESTE}:certificate/00000000-0000-4000-8000-000000000000`,
   'manasync:adminEmail': 'dono@exemplo.com',
+  'manasync:emailResposta': 'loja@exemplo.com',
   'manasync:env': 'prod',
 };
 

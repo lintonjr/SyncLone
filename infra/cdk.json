@@ -17,6 +17,7 @@
     "manasync:domainName": "app.mercadiastore.online",
     "manasync:zoneName": "mercadiastore.online",
     "manasync:hostedZoneId": "Z05167663AI901KY98NOY",
+    "manasync:emailResposta": "mercadiags@gmail.com",
     "manasync:env": "prod",
     "manasync:backupDias": 1,
     "manasync:depuracao": false,

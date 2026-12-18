@@ -20,8 +20,10 @@ const db = require('../db');
 const validate = require('../middleware/validate');
 const schemas = require('../schemas');
 const { HttpError, asyncHandler } = require('../lib/http');
-const { jwtSecret, jwtExpiresIn } = require('../lib/config');
-const { contaAtiva } = require('../lib/contas');
+const { jwtSecret, jwtExpiresIn, appUrl } = require('../lib/config');
+const { contaAtiva, instanteDaTroca } = require('../lib/contas');
+const { novoPedido, impedimentoParaRedefinir, resumo, linkDeRedefinicao } = require('../lib/recuperacao');
+const { obterEmail } = require('../lib/email');
 const { obterClientes } = require('../lib/valkey');
 const { ValkeyStore } = require('../lib/rateLimitStore');
 
@@ -85,8 +87,88 @@ router.post('/login', credentialLimiter, validate(schemas.login), asyncHandler(a
   res.json({ token, user: usuarioPublico(user) });
 }));
 
-router.post('/forgot-password', credentialLimiter, validate(schemas.forgotPassword), (req, res) => {
-  res.json({ message: 'If that email exists, a reset link was sent.' });
-});
+/**
+ * Pedir um link de redefinição.
+ *
+ * A resposta é a mesma frase em todos os casos — conta que existe, conta que não
+ * existe, conta desativada. Distinguir transformaria esta rota num verificador de
+ * quem tem conta na loja, e ela é pública. O `credentialLimiter` por IP e e-mail
+ * já estava aqui e continua: é ele que impede varrer uma lista de endereços.
+ */
+router.post('/forgot-password', credentialLimiter, validate(schemas.forgotPassword), asyncHandler(async (req, res) => {
+  const resposta = { message: 'If that email exists, a reset link was sent.' };
+  const user = await db.get('SELECT id, email, status FROM users WHERE email = ?', [req.body.email]);
+  if (!user || !contaAtiva(user.status)) return res.json(resposta);
+
+  const pedido = novoPedido();
+  await db.transaction(async (tx) => {
+    // Pedir de novo invalida o anterior: dois links vivos na mesma caixa é um a
+    // mais do que o necessário para entrar na conta.
+    await tx.run('UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL',
+      [instanteDaTroca(), user.id]);
+    await tx.run('INSERT INTO password_resets (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)',
+      [uuidv4(), user.id, pedido.hash, pedido.expiraEm]);
+  });
+
+  // Depois do commit, e nunca dentro da transação: e-mail não tem rollback, e
+  // mandar antes faria um link que talvez não exista chegar ao destinatário.
+  //
+  // Falha de envio não derruba a requisição. A resposta já é a mesma frase em
+  // todos os casos, então não há o que contar a quem pediu — e uma queda do SES
+  // não pode virar erro 500 na tela. O token simplesmente vence sem uso.
+  try {
+    await obterEmail().enviar({
+      para: user.email,
+      assunto: 'Redefinir a sua senha',
+      texto: [
+        'Alguem pediu para redefinir a senha desta conta.',
+        '',
+        `Para escolher uma senha nova, abra: ${linkDeRedefinicao(appUrl(), pedido.token)}`,
+        '',
+        'O link vale por uma hora e so pode ser usado uma vez.',
+        'Se nao foi voce quem pediu, ignore este e-mail: a senha atual continua valendo.',
+      ].join('\n'),
+    });
+  } catch (err) {
+    console.error('[forgot-password] envio falhou', err);
+  }
+
+  res.json(resposta);
+}));
+
+/**
+ * Consumir o link e trocar a senha.
+ *
+ * Pública por definição: é para quem **não** consegue entrar. O que autoriza é o
+ * token, e por isso tudo acontece dentro da transação, com a linha travada —
+ * dois cliques no mesmo link do e-mail são dois consumos do mesmo token.
+ */
+router.post('/reset-password', credentialLimiter, validate(schemas.resetPassword), asyncHandler(async (req, res) => {
+  const hash = resumo(req.body.token);
+
+  await db.transaction(async (tx) => {
+    const pedido = await tx.get('SELECT * FROM password_resets WHERE token_hash = ? FOR UPDATE', [hash]);
+    const impedimento = impedimentoParaRedefinir(pedido);
+    if (impedimento) throw new HttpError(400, 'This reset link is no longer valid', impedimento);
+
+    const senha = await bcrypt.hash(req.body.nova_senha, 10);
+    // `senha_trocada_em` derruba as sessões antigas (middleware/auth.js). Quem
+    // redefine a senha costuma fazê-lo porque desconfia de alguém: deixar o token
+    // velho de pé seria redefinir nada.
+    await tx.run(
+      'UPDATE users SET password_hash = ?, must_change_password = 0, senha_trocada_em = ? WHERE id = ?',
+      [senha, instanteDaTroca(), pedido.user_id]
+    );
+    // Este pedido e todos os outros da mesma conta: pedir três links e usar um não
+    // pode deixar dois válidos no histórico do e-mail.
+    await tx.run('UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL',
+      [instanteDaTroca(), pedido.user_id]);
+  });
+
+  // Sem token na resposta, de propósito: quem redefiniu a senha ainda não provou
+  // ser o dono da conta para o sistema — provou ter acesso ao e-mail. Entrar é o
+  // passo seguinte, pela tela de login, com a senha que acabou de escolher.
+  res.json({ ok: true });
+}));
 
 module.exports = router;

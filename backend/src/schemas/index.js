@@ -88,6 +88,13 @@ const schemas = {
 
   forgotPassword: z.object({ email: str(255) }),
 
+  // O token vem da query string do link; 200 cobre com folga os 43 caracteres do
+  // base64url de 32 bytes. A senha segue a mesma regra de `changePassword`.
+  resetPassword: z.object({
+    token: z.string().trim().min(1).max(200),
+    nova_senha: z.string().min(6, 'must be at least 6 characters').max(200),
+  }),
+
   createEvent: z.object({
     name: z.string().trim().min(1).max(100),
     date: dateString,

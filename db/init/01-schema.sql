@@ -384,3 +384,18 @@ CREATE TABLE IF NOT EXISTS `event_player_history` (
   CONSTRAINT `eph_event_fk` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`),
   CONSTRAINT `eph_autor_fk` FOREIGN KEY (`autor_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Recuperação de senha por e-mail (migrations/026). O token vai em hash porque
+-- vale uma senha; uso único por `used_at`; validade na própria linha.
+CREATE TABLE IF NOT EXISTS `password_resets` (
+  `id` varchar(36) NOT NULL,
+  `user_id` varchar(36) NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `token_hash` (`token_hash`),
+  KEY `user_id` (`user_id`),
+  CONSTRAINT `password_resets_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -35,6 +35,8 @@ export interface ManaSyncConfig {
    * foi possível.
    */
   readonly zoneName: string;
+  /** Para onde vai a resposta de quem recebe um e-mail do sistema. */
+  readonly emailResposta: string;
   readonly hostedZoneId: string;
   /** Certificado ACM em us-east-1, emitido por scripts/certificado.sh. */
   readonly certificateArn: string;
@@ -129,6 +131,13 @@ export function lerConfig(ctx: Contexto, contas: Contas): ManaSyncConfig {
 
   const domainName = texto(ctx, 'manasync:domainName').toLowerCase();
   const zoneName = texto(ctx, 'manasync:zoneName').toLowerCase().replace(/\.$/, '');
+  // O remetente é um `nao-responda@` num domínio que não recebe e-mail, e cliente
+  // de loja pequena responde ao e-mail. Sem um endereço de resposta que alguém
+  // lê, "não consegui, e agora?" vira silêncio.
+  const emailResposta = texto(ctx, 'manasync:emailResposta').toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailResposta)) {
+    throw new Error(`manasync:emailResposta precisa ser um e-mail (veio "${emailResposta}").`);
+  }
   if (domainName !== zoneName && !domainName.endsWith(`.${zoneName}`)) {
     throw new Error(`manasync:domainName (${domainName}) precisa estar dentro da zona manasync:zoneName (${zoneName}).`);
   }
@@ -164,6 +173,7 @@ export function lerConfig(ctx: Contexto, contas: Contas): ManaSyncConfig {
     regiao,
     domainName,
     zoneName,
+    emailResposta,
     hostedZoneId: texto(ctx, 'manasync:hostedZoneId'),
     certificateArn,
     originHost: `origin.${domainName}`,

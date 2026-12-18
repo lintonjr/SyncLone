@@ -55,6 +55,9 @@ services:
       # Local, sem TLS nem cluster. Em produção: rediss://… com VALKEY_CLUSTER=true
       # e credencial em VALKEY_USER/VALKEY_PASS (ver backend/src/lib/config.js).
       VALKEY_URL: redis://valkey:6379
+      # Endereco publico da SPA, usado para montar o link do e-mail de
+      # recuperacao de senha. Em producao vem do CDK com o dominio de verdade.
+      APP_URL: http://localhost:4200
     ports:
       - "3001:3001"
     volumes:

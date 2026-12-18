@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const errorHandler = require('./middleware/errorHandler');
-const { corsOrigins, trustProxy, jwtSecret, jwtExpiresIn, segredosOrigem, desligamentoConfig } = require('./lib/config');
+const { corsOrigins, trustProxy, jwtSecret, jwtExpiresIn, segredosOrigem, desligamentoConfig, appUrl } = require('./lib/config');
 const { criarDesligamento } = require('./lib/desligamento');
 const { criarOriginVerify } = require('./middleware/originVerify');
 const valkey = require('./lib/valkey');
@@ -13,6 +13,10 @@ const { servirUploadsLocalmente, UPLOAD_DIR } = require('./lib/uploads');
 // passando no health check, com todo login respondendo 500.
 jwtSecret();
 jwtExpiresIn();
+// Pelo mesmo motivo: sem APP_URL o link de redefinicao de senha nao tem como
+// existir, e a falta so apareceria no primeiro pedido de recuperacao — como um
+// "envio falhou" no log, que parece problema de e-mail e e de configuracao.
+appUrl();
 // Também na subida: um atraso de desligamento que não cabe no stopTimeout do
 // Fargate só apareceria no primeiro deploy, com o SIGKILL no meio do fechamento.
 const configDesligamento = desligamentoConfig();

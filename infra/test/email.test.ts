@@ -70,6 +70,12 @@ test('email: o backend recebe o remetente, derivado da zona', () => {
   assert.equal(ambiente(container).EMAIL_REMETENTE, 'nao-responda@mercadiastore.online');
 });
 
+test('email: a resposta vai para um endereco que alguem le', () => {
+  // O remetente é um nao-responda@ num domínio que não recebe e-mail. Sem
+  // Reply-To, a resposta do cliente se perde no vazio.
+  assert.equal(ambiente(container).EMAIL_RESPOSTA, 'loja@exemplo.com');
+});
+
 test('email: o backend sabe o proprio endereco publico, para montar o link', () => {
   // Sem isto não há como escrever o link de redefinição dentro do e-mail: o
   // backend não conhecia o próprio domínio por nenhuma outra variável.
