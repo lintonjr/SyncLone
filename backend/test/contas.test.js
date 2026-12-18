@@ -6,6 +6,7 @@ const {
   impedimentoParaMudarEstado,
   impedimentoParaAnonimizar,
   senhaTemporaria,
+  instanteDaTroca,
   dadosAnonimizados,
 } = require('../src/lib/contas');
 
@@ -110,4 +111,13 @@ test('senha temporária: tamanho pedido, sem caracteres que se confundem ao dita
 test('senha temporária: não repete', () => {
   const amostras = new Set(Array.from({ length: 50 }, () => senhaTemporaria()));
   assert.equal(amostras.size, 50);
+});
+
+test('instanteDaTroca: truncado ao segundo, porque o MySQL arredonda', () => {
+  // O `datetime` sem casas arredonda 12:00:00.800 para 12:00:01, e o `iat` do
+  // token trunca para 12:00:00 — um segundo de diferença que deslogava quem
+  // acabava de trocar a senha. Truncar aqui faz os dois falarem a mesma unidade.
+  const t = instanteDaTroca();
+  assert.equal(t.getMilliseconds(), 0);
+  assert.ok(Math.abs(t.getTime() - Date.now()) < 1000);
 });

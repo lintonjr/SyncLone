@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS `users` (
   -- Senha temporária criada por um administrador não sobrevive ao primeiro
   -- acesso: alguém além do dono a conhece (migrations/019).
   `must_change_password` tinyint(1) NOT NULL DEFAULT 0,
+  -- Quando a senha foi trocada pela última vez. Token emitido antes disso não
+  -- vale mais: trocar a senha derruba as sessões antigas (migrations/025).
+  `senha_trocada_em` datetime DEFAULT NULL,
   -- Papéis excludentes e hierárquicos: admin pode tudo que organizador pode.
   -- Quem cria conta nasce player; organizar depende de pedido aprovado.
   `role` enum('player','organizer','admin') NOT NULL DEFAULT 'player',

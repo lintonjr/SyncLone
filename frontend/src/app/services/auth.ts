@@ -55,13 +55,32 @@ export class AuthService {
     return eu?.role === 'admin' || !!eu?.avaliador;
   });
 
-  /** Troca a própria senha. Com senha temporária, a atual não é exigida. */
+  /**
+   * Troca a própria senha. Com senha temporária, a atual não é exigida.
+   *
+   * A resposta traz um token novo, e guardá-lo não é detalhe: desde que trocar a
+   * senha derruba as sessões antigas (backend, middleware/auth.js), o token que
+   * está aqui acabou de morrer. Sem a troca, a própria aba que trocou a senha
+   * cairia no login no clique seguinte.
+   */
   trocarSenha(nova: string, atual = '') {
-    return this.http.put<{ ok: boolean }>(
-      `${this.USERS_API}/me/password`,
-      { nova_senha: nova, senha_atual: atual },
-      { headers: new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('token')}` }) },
-    );
+    return this.http
+      .put<{ ok: boolean; token: string }>(
+        `${this.USERS_API}/me/password`,
+        { nova_senha: nova, senha_atual: atual },
+        { headers: new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('token')}` }) },
+      )
+      .pipe(
+        tap(({ token }) => {
+          if (!token) return;
+          this.token.set(token);
+          try {
+            localStorage.setItem('token', token);
+          } catch {
+            // armazenamento bloqueado: vale só nesta sessão
+          }
+        }),
+      );
   }
 
   /** Reflete no usuário guardado uma mudança feita em outra tela. */

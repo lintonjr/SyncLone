@@ -11,7 +11,7 @@ const bcrypt = require('bcryptjs');
 const { impedimentoParaDecidir, impedimentoParaTrocarPapel } = require('../lib/roles');
 const {
   impedimentoParaEditar, impedimentoParaMudarEstado, impedimentoParaAnonimizar,
-  senhaTemporaria, dadosAnonimizados,
+  senhaTemporaria, dadosAnonimizados, instanteDaTroca,
 } = require('../lib/contas');
 
 /** Uma linha no histórico da conta. Toda ação desta área passa por aqui. */
@@ -315,7 +315,12 @@ router.post('/users/:id/reset-password', asyncHandler(async (req, res) => {
   const hash = await bcrypt.hash(senha, 10);
 
   await db.transaction(async (tx) => {
-    await tx.run('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?', [hash, alvo.id]);
+    // `senha_trocada_em` derruba a sessão do alvo na hora: redefinir a senha de
+    // alguém e deixá-lo dentro pelo token velho seria redefinir nada.
+    await tx.run(
+      'UPDATE users SET password_hash = ?, must_change_password = 1, senha_trocada_em = ? WHERE id = ?',
+      [hash, instanteDaTroca(), alvo.id]
+    );
     await registrar(tx, { usuario: alvo.id, acao: 'senha', para: 'temporaria', autor: req.user.id, motivo: req.body?.reason ?? null });
     await notifyUsers(tx, [alvo.id], 'notif.senhaRedefinida', null);
   });

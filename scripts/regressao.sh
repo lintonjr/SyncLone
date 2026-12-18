@@ -777,5 +777,32 @@ chk "o dono do torneio continua lancando na propria mesa" \
 chk "e editando a propria inscricao" \
   "$(code -X PUT $API/events/$VEV/players/$VPID -H "Authorization: Bearer $VIT" -H 'Content-Type: application/json' -d '{"deck_name":"Burn"}')" "200"
 
+sec "20. Trocar a senha derruba as sessoes antigas"
+# O token durava sete dias e nada nele sabia da troca de senha: quem ja tinha um
+# seguia entrando pelos sete dias inteiros, justamente no caso em que alguem
+# troca a senha porque desconfia de que outra pessoa entrou.
+SMAIL="sen$S@t.local"; reg "Troca Senha" "$SMAIL"; SVELHO=$(tok "$SMAIL")
+chk "o token recem-emitido entra" "$(code $API/users/me -H "Authorization: Bearer $SVELHO")" "200"
+
+# Dois segundos de propósito, e nao e espera por condicao nenhuma: `iat` e
+# truncado ao segundo, entao token emitido no MESMO segundo da troca sobrevive
+# (ver middleware/auth.js). Sem separar os segundos, o teste nao conseguiria
+# distinguir o token velho do novo — eles sairiam ate identicos.
+sleep 2
+
+SNOVO=$(body -X PUT $API/users/me/password -H "Authorization: Bearer $SVELHO" -H 'Content-Type: application/json' \
+  -d '{"senha_atual":"Senha12345","nova_senha":"Senha54321"}' | jqp 'd.get("token","")')
+chk "a troca devolve um token novo" "$([ -n "$SNOVO" ] && echo sim || echo nao)" "sim"
+chk "o token anterior a troca morre" "$(code $API/users/me -H "Authorization: Bearer $SVELHO")" "401"
+chk "e diz por que, para a tela traduzir" \
+  "$(body $API/users/me -H "Authorization: Bearer $SVELHO" | jqp 'd["code"]')" "api.sessionExpired"
+# A unica pessoa que NAO pode ser deslogada pela troca e quem acabou de troca-la.
+chk "o token devolvido pela troca continua valendo" "$(code $API/users/me -H "Authorization: Bearer $SNOVO")" "200"
+# E a senha nova e a que entra, com a antiga recusada.
+chk "a senha antiga nao loga mais" \
+  "$(code -X POST $API/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$SMAIL\",\"password\":\"Senha12345\"}")" "401"
+chk "a senha nova loga" \
+  "$(code -X POST $API/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$SMAIL\",\"password\":\"Senha54321\"}")" "200"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

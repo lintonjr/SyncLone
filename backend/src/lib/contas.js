@@ -85,6 +85,21 @@ function senhaTemporaria(tamanho = 12) {
 }
 
 /**
+ * O instante de uma troca de senha, truncado ao segundo.
+ *
+ * Existe por causa de duas granularidades que não conversam. O `iat` do JWT é em
+ * segundos inteiros, sempre para baixo. A coluna é `datetime` sem casas, e o
+ * MySQL **arredonda** o que recebe com milissegundos — 12:00:00.800 vira
+ * 12:00:01. Gravar o instante cru deixava o banco um segundo à frente do token
+ * que o próprio processo tinha acabado de assinar, e `middleware/auth.js`
+ * recusava o token novo: trocar a senha deslogava quem trocou.
+ *
+ * Truncando aqui, o que vai para o banco é exatamente a borda do segundo, que é
+ * a mesma unidade em que o `iat` é lido.
+ */
+const instanteDaTroca = () => new Date(Math.floor(Date.now() / 1000) * 1000);
+
+/**
  * Os dados de uma conta anonimizada.
  *
  * O e-mail precisa continuar único (a coluna exige) e não pode ser um endereço
@@ -107,5 +122,6 @@ module.exports = {
   impedimentoParaMudarEstado,
   impedimentoParaAnonimizar,
   senhaTemporaria,
+  instanteDaTroca,
   dadosAnonimizados,
 };

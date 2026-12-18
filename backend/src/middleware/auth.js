@@ -21,13 +21,32 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
   // (deleted account, or a token issued against a database that's since been reset).
   // Catching that here avoids raw FK-constraint errors leaking from downstream routes.
   const user = await db.get(
-    'SELECT id, role, avaliador, status, must_change_password FROM users WHERE id = ?',
+    'SELECT id, role, avaliador, status, must_change_password, senha_trocada_em FROM users WHERE id = ?',
     [decoded.id]
   );
   if (!user) throw new HttpError(401, 'Session no longer valid, please log in again', 'api.sessionExpired');
   // Desativar tem de valer no clique seguinte, como a revogação de papel: o token
   // dura sete dias, e uma conta bloqueada não pode seguir usando o crachá velho.
   if (!contaAtiva(user.status)) throw new HttpError(401, 'This account is disabled', 'api.contaDesativada');
+
+  // Trocar a senha derruba as sessões antigas, pela mesma razão da conta
+  // desativada acima: o crachá velho não pode continuar valendo por sete dias
+  // justamente quando a pessoa trocou a senha porque desconfia de alguém.
+  //
+  // A comparação é contra o `iat` do token, que já vem assinado — não há lista de
+  // revogação a manter, e a consulta é a mesma de sempre com uma coluna a mais.
+  //
+  // Em segundos, e não em milissegundos: `iat` é truncado ao segundo, e a coluna
+  // é gravada pelo relógio deste mesmo processo (routes/users.js), não pelo
+  // `NOW()` do banco — comparar relógios diferentes deslogaria quem acabou de
+  // trocar a senha sempre que houvesse um segundo de diferença entre os dois.
+  //
+  // shortcut: token emitido no MESMO segundo da troca sobrevive, que é o limite
+  // da granularidade do `iat`. É também o que mantém de pé o token novo que a
+  // troca devolve. Precisão de milissegundo exigiria um campo próprio no token.
+  if (user.senha_trocada_em && decoded.iat < Math.floor(user.senha_trocada_em.getTime() / 1000)) {
+    throw new HttpError(401, 'Session no longer valid, please log in again', 'api.sessionExpired');
+  }
 
   // O papel vem do banco, não do token. O token dura sete dias; desde que
   // organizar passou a depender de aprovação, o papel muda no meio da validade

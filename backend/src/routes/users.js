@@ -7,6 +7,7 @@ const { HttpError, asyncHandler } = require('../lib/http');
 const { computeStandings } = require('../services/standings');
 const { notifyUsers, adminUserIds } = require('../services/notify');
 const { podePedirParaOrganizar } = require('../lib/roles');
+const { instanteDaTroca } = require('../lib/contas');
 const validate = require('../middleware/validate');
 const schemas = require('../schemas');
 const { aproveitamento } = require('../lib/retrospecto');
@@ -38,6 +39,8 @@ const limitePerfil = rateLimit({
   ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
 });
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { jwtSecret, jwtExpiresIn } = require('../lib/config');
 
 /**
  * Quem eu sou **agora** — é daqui que a tela relê o papel a cada carregamento.
@@ -143,7 +146,10 @@ router.put('/me/profile-visibility', auth, validate(schemas.profileVisibility), 
  * de senha.
  */
 router.put('/me/password', auth, validate(schemas.changePassword), asyncHandler(async (req, res) => {
-  const eu = await db.get('SELECT id, password_hash, must_change_password FROM users WHERE id = ?', [req.user.id]);
+  const eu = await db.get(
+    'SELECT id, email, display_name, role, password_hash, must_change_password FROM users WHERE id = ?',
+    [req.user.id]
+  );
 
   if (!eu.must_change_password) {
     const atual = req.body.senha_atual ?? '';
@@ -153,8 +159,28 @@ router.put('/me/password', auth, validate(schemas.changePassword), asyncHandler(
   }
 
   const hash = await bcrypt.hash(req.body.nova_senha, 10);
-  await db.run('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [hash, req.user.id]);
-  res.json({ ok: true });
+  // `senha_trocada_em` é o que derruba as outras sessões (middleware/auth.js):
+  // as abas e aparelhos que ficaram com o token velho perdem o acesso.
+  //
+  // O instante vem daqui e não do `NOW()` do banco: é este processo que assina o
+  // token logo abaixo, e comparar dois relógios diferentes deslogaria quem
+  // acabou de trocar a senha sempre que eles discordassem por um segundo.
+  // Truncado ao segundo pela razão que `lib/contas.js` explica.
+  const trocadaEm = instanteDaTroca();
+  await db.run(
+    'UPDATE users SET password_hash = ?, must_change_password = 0, senha_trocada_em = ? WHERE id = ?',
+    [hash, trocadaEm, req.user.id]
+  );
+
+  // Um token novo, assinado depois da escrita: quem acabou de trocar a senha é a
+  // única pessoa que NÃO pode ser deslogada por ela. Sem isto, a aba em que a
+  // troca aconteceu seria a primeira a cair.
+  const token = jwt.sign(
+    { id: eu.id, email: eu.email, display_name: eu.display_name, role: eu.role },
+    jwtSecret(),
+    { expiresIn: jwtExpiresIn() }
+  );
+  res.json({ ok: true, token });
 }));
 
 /**
