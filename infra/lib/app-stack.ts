@@ -124,6 +124,10 @@ export class AppStack extends Stack {
         VALKEY_USER: USUARIO_VALKEY_APP,
         UPLOADS_BUCKET: bucketImagens,
         EMAIL_REMETENTE: remetente,
+        // O endereço público da própria plataforma. O backend não o conhecia por
+        // nenhum caminho — `CORS_ORIGINS` é vazio em produção de propósito — e o
+        // link de redefinição de senha precisa dele para existir.
+        APP_URL: `https://${config.domainName}`,
       },
       secrets,
       /**

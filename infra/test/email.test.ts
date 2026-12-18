@@ -69,3 +69,9 @@ test('email: a task manda e-mail só pela identidade dela, nunca por `*`', () =>
 test('email: o backend recebe o remetente, derivado da zona', () => {
   assert.equal(ambiente(container).EMAIL_REMETENTE, 'nao-responda@mercadiastore.online');
 });
+
+test('email: o backend sabe o proprio endereco publico, para montar o link', () => {
+  // Sem isto não há como escrever o link de redefinição dentro do e-mail: o
+  // backend não conhecia o próprio domínio por nenhuma outra variável.
+  assert.equal(ambiente(container).APP_URL, 'https://app.mercadiastore.online');
+});
