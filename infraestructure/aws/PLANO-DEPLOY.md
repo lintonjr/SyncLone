@@ -1,7 +1,6 @@
 # Plano de deploy na AWS — ManaSync
 
-> **Status: implementado (PRs 1–11).** Nada implantado na AWS ainda — o próximo passo
-> é o primeiro deploy.
+> **Status: em produção desde 17/09/2026.** Releases por `scripts/deploy.sh release`.
 >
 > - Operar: **[RUNBOOK.md](RUNBOOK.md)** · Arquitetura: **[SPEC.md](SPEC.md)**
 > - Este documento é o **histórico das decisões**: o que se planejou, o que se descobriu
