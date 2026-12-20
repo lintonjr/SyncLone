@@ -91,6 +91,17 @@ function filtroDeBusca(texto) {
   };
 }
 
+/**
+ * Quantos caracteres a busca aceita.
+ *
+ * O `LIKE '%texto%'` com curinga na frente não usa índice, e vem com um `EXISTS`
+ * que varre as inscrições de cada evento atrás do nome do jogador. É a consulta
+ * mais cara do sistema e a rota é pública: cortar o texto limita o pior caso sem
+ * tirar nada de quem busca de verdade — ninguém digita sessenta caracteres para
+ * achar um torneio.
+ */
+const TETO_BUSCA = 60;
+
 /** O valor de `league_id` que significa "torneio solto, sem liga". */
 const SEM_LIGA = 'none';
 
@@ -116,7 +127,7 @@ function filtrosDeEventos({ q, liga, ordem, passados, agora } = {}) {
     params.push(...secao.params);
   }
 
-  const texto = typeof q === 'string' ? q.trim() : '';
+  const texto = typeof q === 'string' ? q.trim().slice(0, TETO_BUSCA) : '';
   if (texto) {
     const busca = filtroDeBusca(texto);
     condicoes.push(busca.condicao);
@@ -138,4 +149,4 @@ function filtrosDeEventos({ q, liga, ordem, passados, agora } = {}) {
   };
 }
 
-module.exports = { filtrosDeEventos, ordemPadrao, ORDENS, SEM_LIGA };
+module.exports = { filtrosDeEventos, ordemPadrao, ORDENS, SEM_LIGA, TETO_BUSCA };

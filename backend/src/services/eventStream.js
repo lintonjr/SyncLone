@@ -28,9 +28,32 @@ const TIPOS = new Set(['update', 'deleted']);
 
 const PREFIXO_CANAL = 'evento:';
 
-function criarEventStream({ log = console, origem = crypto.randomUUID() } = {}) {
+/**
+ * Quantos streams uma task aguenta abertos ao mesmo tempo.
+ *
+ * Cada conexão prende um socket, um `Response` e um `setInterval` do heartbeat.
+ * A task tem 512 MiB e 0,25 vCPU (infra, TAMANHOS.fargate), e 500 respostas
+ * abertas são da ordem de 15 MB de buffers — cerca de oito vezes o maior evento
+ * real da loja. O que o teto compra é trocar "a task morre" por "espectador novo
+ * recebe 503 e tenta de novo".
+ *
+ * Não é por IP, de propósito: os celulares de um torneio saem todos pelo mesmo
+ * endereço público atrás do NAT, e um teto por IP seria a única regra aqui capaz
+ * de quebrar o cliente de verdade na noite de evento.
+ *
+ * E é folgado porque o teto conversa com o deploy: cada release fecha todos os
+ * streams (`closeAll`) e todos os navegadores reconectam quase juntos. Teto perto
+ * da população real faria o próprio deploy virar a negação de serviço.
+ */
+const TETO_STREAMS = 500;
+
+function criarEventStream({ log = console, origem = crypto.randomUUID(), teto = TETO_STREAMS } = {}) {
   const listeners = new Map(); // eventId -> Set<Response>
   let barramento = null;
+  // Contado à parte em vez de somado dos Sets a cada chamada: o `subscribe`
+  // acontece em toda abertura de página, e varrer o mapa ali seria trabalho por
+  // visitante.
+  let abertos = 0;
 
   const canal = (eventId) => `${PREFIXO_CANAL}${eventId}`;
 
@@ -40,6 +63,9 @@ function criarEventStream({ log = console, origem = crypto.randomUUID() } = {}) 
     for (const res of set) res.write(`data: ${kind}\n\n`);
   }
 
+  /** Já está no teto? A rota pergunta antes de escrever o cabeçalho de sucesso. */
+  const cheio = () => abertos >= teto;
+
   function subscribe(eventId, res) {
     if (!listeners.has(eventId)) {
       listeners.set(eventId, new Set());
@@ -47,13 +73,21 @@ function criarEventStream({ log = console, origem = crypto.randomUUID() } = {}) 
       // recebe o tráfego de todos os torneios da plataforma.
       barramento?.assinar(canal(eventId));
     }
-    listeners.get(eventId).add(res);
+    // `Set.add` devolve o próprio Set, nunca um booleano — então contar pelo
+    // retorno dele somaria duas vezes a mesma conexão. A pergunta é `has`.
+    const set = listeners.get(eventId);
+    if (!set.has(res)) {
+      set.add(res);
+      abertos++;
+    }
   }
 
   function unsubscribe(eventId, res) {
     const set = listeners.get(eventId);
     if (!set) return;
-    set.delete(res);
+    // Só desconta se estava mesmo lá: `unsubscribe` é chamado no `close` da
+    // conexão, e um close repetido não pode liberar vaga que já foi liberada.
+    if (set.delete(res)) abertos--;
     if (set.size === 0) {
       listeners.delete(eventId);
       barramento?.desassinar(canal(eventId));
@@ -128,12 +162,13 @@ function criarEventStream({ log = console, origem = crypto.randomUUID() } = {}) 
       }
     }
     listeners.clear();
+    abertos = 0;
     return total;
   }
 
-  return { subscribe, unsubscribe, broadcast, closeAll, usarBarramento, receber, origem };
+  return { subscribe, unsubscribe, broadcast, closeAll, usarBarramento, receber, origem, cheio, abertos: () => abertos };
 }
 
 const padrao = criarEventStream();
 
-module.exports = { ...padrao, criarEventStream, TIPOS };
+module.exports = { ...padrao, criarEventStream, TIPOS, TETO_STREAMS };

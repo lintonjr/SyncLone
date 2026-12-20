@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { filtrosDeEventos, ordemPadrao, ORDENS, SEM_LIGA } = require('../src/lib/listaEventos');
+const { filtrosDeEventos, ordemPadrao, ORDENS, SEM_LIGA, TETO_BUSCA } = require('../src/lib/listaEventos');
 
 // O módulo nasceu de duas telas que mostram torneios e precisavam achar a mesma
 // coisa com o mesmo texto digitado. O que estes testes protegem é isso: que a
@@ -137,4 +137,16 @@ test('lista: os filtros se somam, e os parâmetros saem na ordem das condições
     '%commander%', '%commander%', '%commander%', '%commander%', '%commander%',
     'liga-1',
   ]);
+});
+
+test('busca: o texto e cortado, porque a consulta e cara e a rota e publica', () => {
+  // `LIKE '%texto%'` nao usa indice e vem com um EXISTS sobre as inscricoes.
+  // Cortar limita o pior caso sem tirar nada de quem busca de verdade.
+  const { params } = filtrosDeEventos({ q: 'a'.repeat(300) });
+  for (const p of params) assert.equal(p.length, TETO_BUSCA + 2); // os dois %
+});
+
+test('busca: texto curto passa inteiro', () => {
+  const { params } = filtrosDeEventos({ q: 'commander' });
+  assert.equal(params[0], '%commander%');
 });

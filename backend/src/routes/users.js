@@ -11,9 +11,7 @@ const { instanteDaTroca } = require('../lib/contas');
 const validate = require('../middleware/validate');
 const schemas = require('../schemas');
 const { aproveitamento } = require('../lib/retrospecto');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
-const { obterClientes } = require('../lib/valkey');
-const { ValkeyStore } = require('../lib/rateLimitStore');
+const { limitador, ipKeyGenerator } = require('../lib/limitador');
 
 /**
  * O perfil público é a rota mais cara que não pede login: ela recalcula a
@@ -28,15 +26,11 @@ const { ValkeyStore } = require('../lib/rateLimitStore');
  * quantos perfis quiser, e o que fica barrado é repetir o *mesmo* cálculo caro —
  * que é o abuso, e não é algo que gente faça.
  */
-const valkey = obterClientes();
-const limitePerfil = rateLimit({
-  windowMs: 5 * 60 * 1000,
-  limit: 20,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.params.id}`,
-  message: { error: 'Too many requests. Please wait a few minutes and try again.' },
-  ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
+const limitePerfil = limitador({
+  janelaMs: 5 * 60 * 1000,
+  teto: 20,
+  chave: (req) => `${ipKeyGenerator(req.ip)}:${req.params.id}`,
+  mensagem: 'Too many requests. Please wait a few minutes and try again.',
 });
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');

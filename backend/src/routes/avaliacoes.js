@@ -1,6 +1,5 @@
 const router = require('express').Router();
 const { v4: uuidv4 } = require('uuid');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const db = require('../db');
 const auth = require('../middleware/auth');
 const requireAvaliador = require('../middleware/requireAvaliador');
@@ -11,8 +10,7 @@ const schemas = require('../schemas');
 const { HttpError, asyncHandler } = require('../lib/http');
 const { imageUpload, publicPath, removeFile } = require('../lib/uploads');
 const { notifyUsers, equipeDeAvaliacaoIds } = require('../services/notify');
-const { obterClientes } = require('../lib/valkey');
-const { ValkeyStore } = require('../lib/rateLimitStore');
+const { limitador, ipKeyGenerator } = require('../lib/limitador');
 const {
   codigoDeOS,
   normalizarCodigo,
@@ -51,15 +49,11 @@ const upload = imageUpload({
  * tentativa — o limite existe para que ninguém *tente*, e para que um link
  * vazado não vire uma varredura.
  */
-const valkey = obterClientes();
-const limitePublico = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 60,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  keyGenerator: (req) => ipKeyGenerator(req.ip),
-  message: { error: 'Too many attempts. Please wait a few minutes and try again.' },
-  ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
+const limitePublico = limitador({
+  janelaMs: 15 * 60 * 1000,
+  teto: 60,
+  chave: (req) => ipKeyGenerator(req.ip),
+  mensagem: 'Too many attempts. Please wait a few minutes and try again.',
 });
 
 // --- Apoio ---

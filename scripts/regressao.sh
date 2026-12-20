@@ -1001,5 +1001,27 @@ chk "o pagamento ja deixou a OS para guardar" \
 chk "e avancar leva para inserir" \
   "$(body -X POST $API/avaliacoes/$OS/avancar -H "Authorization: Bearer $AT" | jqp 'd["status"]')" "para_inserir"
 
+sec "26. As duas rotas publicas ganham teto"
+# O stream nao conferia se o evento existia: qualquer id inventado criava entrada
+# no mapa de ouvintes e, com Valkey, uma assinatura de canal nova. E a busca nao
+# tinha limite nenhum, sendo a consulta mais cara do sistema numa rota sem login.
+chk "stream de id inexistente responde 404" \
+  "$(code $API/events/00000000-0000-0000-0000-000000000000/stream)" "404"
+chk "e diz qual foi o problema, para a tela traduzir" \
+  "$(body $API/events/00000000-0000-0000-0000-000000000000/stream | jqp 'd["code"]')" "api.eventNotFound"
+
+# A home sem busca segue livre: e ela que todo mundo abre.
+HEV=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Teto $S" -F "game=Magic" -F "date=2026-10-01T19:00:00Z" | jqp 'd["id"]')
+chk "stream de evento que existe continua abrindo" \
+  "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 $API/events/$HEV/stream)" "200"
+
+for _ in $(seq 1 40); do code "$API/events" >/dev/null; done
+chk "a home sem busca nao gasta orcamento" "$(code "$API/events")" "200"
+
+# E o texto da busca chega cortado: quem confere isso e o unitario de
+# lib/listaEventos; aqui so se prova que a rota nao estoura com texto gigante.
+chk "busca com texto gigante responde, cortada" \
+  "$(code "$API/events?q=$(printf 'a%.0s' $(seq 1 300))")" "200"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

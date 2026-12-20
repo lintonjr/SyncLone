@@ -25,7 +25,6 @@ const usuarioPublico = (u) => ({
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const db = require('../db');
 const validate = require('../middleware/validate');
 const schemas = require('../schemas');
@@ -34,8 +33,7 @@ const { jwtSecret, jwtExpiresIn, appUrl } = require('../lib/config');
 const { contaAtiva, instanteDaTroca } = require('../lib/contas');
 const { novoPedido, impedimentoParaRedefinir, resumo, linkDeRedefinicao } = require('../lib/recuperacao');
 const { obterEmail } = require('../lib/email');
-const { obterClientes } = require('../lib/valkey');
-const { ValkeyStore } = require('../lib/rateLimitStore');
+const { limitador, ipKeyGenerator } = require('../lib/limitador');
 
 // Credential endpoints are the brute-force surface, and bcrypt makes each attempt
 // expensive for us too — so the limit is per IP *and* per targeted account: one
@@ -47,16 +45,12 @@ const { ValkeyStore } = require('../lib/rateLimitStore');
 // `passOnStoreError` deixa o login passar sem limite em vez de bloquear todo
 // mundo: o bcrypt continua encarecendo cada tentativa, e uma queda do cache não
 // pode virar queda do site.
-const valkey = obterClientes();
-const credentialLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${String(req.body?.email ?? '').toLowerCase()}`,
-  message: { error: 'Too many attempts. Please wait a few minutes and try again.' },
-  ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
+const credentialLimiter = limitador({
+  janelaMs: 15 * 60 * 1000,
+  teto: 10,
+  pularSucesso: true,
+  chave: (req) => `${ipKeyGenerator(req.ip)}:${String(req.body?.email ?? '').toLowerCase()}`,
+  mensagem: 'Too many attempts. Please wait a few minutes and try again.',
 });
 
 /**
@@ -85,14 +79,12 @@ const credentialLimiter = rateLimit({
  * loja — e aí resolvendo antes a ordem de travas, porque `reset-password` trava
  * `password_resets` e depois `users`, e a guarda faria o inverso.
  */
-const recuperacaoLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 3,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${String(req.body?.email ?? '').toLowerCase()}`,
-  message: { error: 'Too many reset requests. Please wait a few minutes.', code: 'api.muitosPedidosDeSenha' },
-  ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
+const recuperacaoLimiter = limitador({
+  janelaMs: 15 * 60 * 1000,
+  teto: 3,
+  chave: (req) => `${ipKeyGenerator(req.ip)}:${String(req.body?.email ?? '').toLowerCase()}`,
+  mensagem: 'Too many reset requests. Please wait a few minutes.',
+  codigo: 'api.muitosPedidosDeSenha',
 });
 
 /**
@@ -113,15 +105,12 @@ const recuperacaoLimiter = rateLimit({
  * inviável com qualquer teto, e o limite existe só para que ninguém *tente* em
  * volume. Trinta é folgado para uma loja inteira e continua limitado.
  */
-const tokenLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 30,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  keyGenerator: (req) => ipKeyGenerator(req.ip),
-  message: { error: 'Too many attempts. Please wait a few minutes and try again.' },
-  ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
+const tokenLimiter = limitador({
+  janelaMs: 15 * 60 * 1000,
+  teto: 30,
+  pularSucesso: true,
+  chave: (req) => ipKeyGenerator(req.ip),
+  mensagem: 'Too many attempts. Please wait a few minutes and try again.',
 });
 
 router.post('/register', credentialLimiter, validate(schemas.register), asyncHandler(async (req, res) => {

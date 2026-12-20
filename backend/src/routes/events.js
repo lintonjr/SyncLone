@@ -21,6 +21,7 @@ const { computeStandings, computeClanStandings, winningSide } = require('../serv
 const { notifyUsers, activeEventUserIds, pairingUserIds } = require('../services/notify');
 const { registrar: registrarInscricao } = require('../lib/historicoInscricao');
 const { filtrosDeEventos } = require('../lib/listaEventos');
+const { limitador, ipKeyGenerator } = require('../lib/limitador');
 const { linhas: csvRows } = require('../lib/csv');
 const eventStream = require('../services/eventStream');
 const {
@@ -410,7 +411,33 @@ router.get('/user/mine', auth, asyncHandler(async (req, res) => {
 const EVENTS_PAGE_SIZE = 24;
 const EVENTS_MAX_PAGE_SIZE = 100;
 
-router.get('/', asyncHandler(async (req, res) => {
+/**
+ * O teto da busca pública, e só dela.
+ *
+ * A lista sem texto é a home: barata, pedida por todo mundo, e segue livre. O que
+ * custa é o `LIKE '%texto%'` em quatro colunas mais o `EXISTS` sobre as
+ * inscrições — cara de servir e barata de pedir, numa rota sem login.
+ *
+ * O teto é generoso de propósito, e isso só é defensável por um detalhe da tela:
+ * ela já espera 300 ms e busca a busca terminada, não uma por tecla
+ * (components/event-filters). Uma pessoa gera cerca de um pedido por pesquisa,
+ * então vinte pessoas na loja cabem com folga — e um script, não.
+ *
+ * Por IP e não por IP mais texto: chavear pelo texto daria orçamento novo a cada
+ * termo diferente, que é exatamente o que um script faz.
+ */
+const limiteBusca = limitador({
+  janelaMs: 5 * 60 * 1000,
+  teto: 120,
+  chave: (req) => ipKeyGenerator(req.ip),
+  mensagem: 'Too many searches. Please wait a few minutes and try again.',
+});
+
+/** Só quem busca passa pelo teto; a home sem texto não gasta orçamento. */
+const limitarSeBusca = (req, res, next) =>
+  (typeof req.query.q === 'string' && req.query.q.trim() ? limiteBusca(req, res, next) : next());
+
+router.get('/', limitarSeBusca, asyncHandler(async (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit) || EVENTS_PAGE_SIZE, 1), EVENTS_MAX_PAGE_SIZE);
   const offset = Math.max(parseInt(req.query.offset) || 0, 0);
   const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -525,7 +552,22 @@ router.get('/:id', asyncHandler(async (req, res) => {
 }));
 
 // Public: SSE stream — pings connected clients whenever this event changes so they know to refetch
-router.get('/:id/stream', (req, res) => {
+router.get('/:id/stream', asyncHandler(async (req, res) => {
+  // Conferir que o evento existe antes de assinar. Sem isto, qualquer id
+  // inventado criava entrada no mapa de ouvintes e, com Valkey, uma assinatura de
+  // canal nova — e mil ids aleatórios enchiam a task por um caminho que não
+  // passa por autenticação nenhuma.
+  const existe = await db.get('SELECT id FROM events WHERE id = ?', [req.params.id]);
+  if (!existe) throw new HttpError(404, 'Event not found', 'api.eventNotFound');
+
+  // O teto é perguntado ANTES do cabeçalho de sucesso: depois de `writeHead(200)`
+  // não há como responder 503. A pergunta e a assinatura acontecem sem `await`
+  // entre elas, então não há corrida — o Node não interrompe o trecho.
+  if (eventStream.cheio()) {
+    res.setHeader('Retry-After', '30');
+    throw new HttpError(503, 'Too many open streams, please retry', 'api.streamsCheios');
+  }
+
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
@@ -542,7 +584,7 @@ router.get('/:id/stream', (req, res) => {
     clearInterval(heartbeat);
     eventStream.unsubscribe(req.params.id, res);
   });
-});
+}));
 
 // Public: export the event as CSV — standings or every round's pairings.
 // Same data the page shows, in the format a shop actually files after the event.
