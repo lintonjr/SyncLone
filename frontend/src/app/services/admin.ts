@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 
 /** Um pedido na fila do dono, com o contexto para decidi-lo. */
@@ -97,27 +97,19 @@ export class AdminService {
   private http = inject(HttpClient);
   private readonly API = `${environment.apiUrl}/admin`;
 
-  private headers() {
-    return new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('token')}` });
-  }
-
   requests() {
-    return this.http.get<OrganizerRequestRow[]>(`${this.API}/organizer-requests`, {
-      headers: this.headers(),
-    });
+    return this.http.get<OrganizerRequestRow[]>(`${this.API}/organizer-requests`);
   }
 
   /** O motivo vale para os dois lados: aprovar também pode vir com recado. */
   decide(id: string, decisao: 'approve' | 'reject', reason: string) {
-    return this.http.post<OrganizerRequestRow>(
-      `${this.API}/organizer-requests/${id}/${decisao}`,
-      { reason },
-      { headers: this.headers() },
-    );
+    return this.http.post<OrganizerRequestRow>(`${this.API}/organizer-requests/${id}/${decisao}`, {
+      reason,
+    });
   }
 
   staff() {
-    return this.http.get<StaffRow[]>(`${this.API}/staff`, { headers: this.headers() });
+    return this.http.get<StaffRow[]>(`${this.API}/staff`);
   }
 
   /** A lista da área de usuários: busca e filtro são resolvidos no servidor. */
@@ -127,12 +119,12 @@ export class AdminService {
     if (params.role) query.set('role', params.role);
     query.set('limit', String(params.limit ?? 25));
     query.set('offset', String(params.offset ?? 0));
-    return this.http.get<UsersPage>(`${this.API}/users?${query}`, { headers: this.headers() });
+    return this.http.get<UsersPage>(`${this.API}/users?${query}`);
   }
 
   /** A ficha: ligas em que a pessoa manda e o histórico do papel dela. */
   userDetail(id: string) {
-    return this.http.get<UserDetail>(`${this.API}/users/${id}`, { headers: this.headers() });
+    return this.http.get<UserDetail>(`${this.API}/users/${id}`);
   }
 
   /** Nome, e-mail e visibilidade do perfil. */
@@ -140,7 +132,7 @@ export class AdminService {
     id: string,
     dados: { display_name?: string; email?: string; profile_public?: boolean; reason?: string },
   ) {
-    return this.http.put<UserRow>(`${this.API}/users/${id}`, dados, { headers: this.headers() });
+    return this.http.put<UserRow>(`${this.API}/users/${id}`, dados);
   }
 
   /** Devolve a senha temporária uma única vez — no banco só existe o hash. */
@@ -148,16 +140,14 @@ export class AdminService {
     return this.http.post<{ senha_temporaria: string }>(
       `${this.API}/users/${id}/reset-password`,
       {},
-      { headers: this.headers() },
     );
   }
 
   mudarEstado(id: string, status: 'ativa' | 'desativada', reason = '') {
-    return this.http.post<{ id: string; status: EstadoDaConta }>(
-      `${this.API}/users/${id}/status`,
-      { status, reason },
-      { headers: this.headers() },
-    );
+    return this.http.post<{ id: string; status: EstadoDaConta }>(`${this.API}/users/${id}/status`, {
+      status,
+      reason,
+    });
   }
 
   /** Irreversível: exige o nome digitado à mão como confirmação. */
@@ -165,24 +155,18 @@ export class AdminService {
     return this.http.post<{ id: string; status: EstadoDaConta }>(
       `${this.API}/users/${id}/anonymize`,
       { confirmacao, reason },
-      { headers: this.headers() },
     );
   }
 
   /** Liga e desliga a permissão de avaliar coleção — marca ao lado do papel. */
   marcarAvaliador(id: string, avaliador: boolean, reason = '') {
-    return this.http.post<{ id: string; avaliador: number }>(
-      `${this.API}/users/${id}/avaliador`,
-      { avaliador, reason },
-      { headers: this.headers() },
-    );
+    return this.http.post<{ id: string; avaliador: number }>(`${this.API}/users/${id}/avaliador`, {
+      avaliador,
+      reason,
+    });
   }
 
   changeRole(userId: string, role: 'player' | 'organizer' | 'admin', reason = '') {
-    return this.http.put<StaffRow>(
-      `${this.API}/users/${userId}/role`,
-      { role, reason },
-      { headers: this.headers() },
-    );
+    return this.http.put<StaffRow>(`${this.API}/users/${userId}/role`, { role, reason });
   }
 }

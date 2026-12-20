@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 
 export interface League {
@@ -76,17 +76,12 @@ export class LeagueService {
 
   constructor(private http: HttpClient) {}
 
-  private authHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token');
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
-  }
-
   getLeagues() {
     return this.http.get<League[]>(this.API);
   }
 
   getMyLeagues() {
-    return this.http.get<League[]>(`${this.API}/mine`, { headers: this.authHeaders() });
+    return this.http.get<League[]>(`${this.API}/mine`);
   }
 
   getLeague(id: string) {
@@ -94,31 +89,25 @@ export class LeagueService {
   }
 
   createLeague(payload: { name: string; playoff_counts: boolean; pontos_extra: number }) {
-    return this.http.post<League>(this.API, payload, { headers: this.authHeaders() });
+    return this.http.post<League>(this.API, payload);
   }
 
   updateLeague(
     id: string,
     payload: { name: string; playoff_counts: boolean; pontos_extra: number },
   ) {
-    return this.http.put<League>(`${this.API}/${id}`, payload, { headers: this.authHeaders() });
+    return this.http.put<League>(`${this.API}/${id}`, payload);
   }
 
   deleteLeague(id: string) {
-    return this.http.delete(`${this.API}/${id}`, { headers: this.authHeaders() });
+    return this.http.delete(`${this.API}/${id}`);
   }
 
   addOrganizer(id: string, email: string) {
-    return this.http.post<LeagueOrganizer[]>(
-      `${this.API}/${id}/organizers`,
-      { email },
-      { headers: this.authHeaders() },
-    );
+    return this.http.post<LeagueOrganizer[]>(`${this.API}/${id}/organizers`, { email });
   }
 
   removeOrganizer(id: string, userId: string) {
-    return this.http.delete<LeagueOrganizer[]>(`${this.API}/${id}/organizers/${userId}`, {
-      headers: this.authHeaders(),
-    });
+    return this.http.delete<LeagueOrganizer[]>(`${this.API}/${id}/organizers/${userId}`);
   }
 }

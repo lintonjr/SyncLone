@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 
 /** Os sete estados de uma OS. A ordem aqui é a do fluxo, e a tela conta com isso. */
@@ -92,32 +92,28 @@ export class AvaliacaoService {
   private readonly API = `${environment.apiUrl}/avaliacoes`;
   private http = inject(HttpClient);
 
-  private headers() {
-    return new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('token')}` });
-  }
-
   lista(opcoes: { q?: string; status?: string; limit?: number; offset?: number } = {}) {
     const params = new URLSearchParams();
     if (opcoes.q) params.set('q', opcoes.q);
     if (opcoes.status) params.set('status', opcoes.status);
     params.set('limit', String(opcoes.limit ?? 25));
     params.set('offset', String(opcoes.offset ?? 0));
-    return this.http.get<AvaliacoesPage>(`${this.API}?${params}`, { headers: this.headers() });
+    return this.http.get<AvaliacoesPage>(`${this.API}?${params}`);
   }
 
   abrir(id: string) {
-    return this.http.get<AvaliacaoDetalhe>(`${this.API}/${id}`, { headers: this.headers() });
+    return this.http.get<AvaliacaoDetalhe>(`${this.API}/${id}`);
   }
 
   criar(dados: { nome: string; telefone: string; email?: string; comentarios?: string }) {
-    return this.http.post<AvaliacaoDetalhe>(this.API, dados, { headers: this.headers() });
+    return this.http.post<AvaliacaoDetalhe>(this.API, dados);
   }
 
   editar(
     id: string,
     dados: { nome?: string; telefone?: string; email?: string; comentarios?: string },
   ) {
-    return this.http.put<AvaliacaoDetalhe>(`${this.API}/${id}`, dados, { headers: this.headers() });
+    return this.http.put<AvaliacaoDetalhe>(`${this.API}/${id}`, dados);
   }
 
   /**
@@ -134,43 +130,29 @@ export class AvaliacaoService {
     valor_extra: string,
     justificativa_extra: string,
   ) {
-    return this.http.post<AvaliacaoDetalhe>(
-      `${this.API}/${id}/avaliar`,
-      {
-        link_avaliacao,
-        valor,
-        percentual_credito,
-        percentual_pix,
-        valor_extra,
-        justificativa_extra,
-      },
-      { headers: this.headers() },
-    );
+    return this.http.post<AvaliacaoDetalhe>(`${this.API}/${id}/avaliar`, {
+      link_avaliacao,
+      valor,
+      percentual_credito,
+      percentual_pix,
+      valor_extra,
+      justificativa_extra,
+    });
   }
 
   /** O comprovante é opcional: sem ele, vai um formulário vazio mesmo. */
   confirmarPagamento(id: string, comprovante?: File) {
     const form = new FormData();
     if (comprovante) form.append('comprovante', comprovante);
-    return this.http.post<AvaliacaoDetalhe>(`${this.API}/${id}/pagamento`, form, {
-      headers: this.headers(),
-    });
+    return this.http.post<AvaliacaoDetalhe>(`${this.API}/${id}/pagamento`, form);
   }
 
   avancar(id: string) {
-    return this.http.post<AvaliacaoDetalhe>(
-      `${this.API}/${id}/avancar`,
-      {},
-      { headers: this.headers() },
-    );
+    return this.http.post<AvaliacaoDetalhe>(`${this.API}/${id}/avancar`, {});
   }
 
   voltar(id: string, motivo: string) {
-    return this.http.post<AvaliacaoDetalhe>(
-      `${this.API}/${id}/voltar`,
-      { motivo },
-      { headers: this.headers() },
-    );
+    return this.http.post<AvaliacaoDetalhe>(`${this.API}/${id}/voltar`, { motivo });
   }
 
   /**
@@ -182,7 +164,6 @@ export class AvaliacaoService {
    */
   excluir(id: string, confirmacao: string, motivo: string) {
     return this.http.delete<{ codigo: string; excluida: boolean }>(`${this.API}/${id}`, {
-      headers: this.headers(),
       body: { confirmacao, motivo },
     });
   }

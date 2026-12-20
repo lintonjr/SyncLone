@@ -28,13 +28,14 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 
 import { routes } from './app.routes';
 import { authErrorInterceptor } from './interceptors/auth-error-interceptor';
+import { authInterceptor } from './interceptors/auth-interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     { provide: LOCALE_ID, useValue: LOCALE },
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withFetch(), withInterceptors([authErrorInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor, authErrorInterceptor])),
     provideAnimationsAsync(),
   ],
 };

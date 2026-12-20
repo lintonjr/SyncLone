@@ -38,47 +38,33 @@ export class BadgeService {
   private http = inject(HttpClient);
   private API = environment.apiUrl;
 
-  /**
-   * Cabeçalho de autenticação. Tipado explicitamente porque um objeto vazio no
-   * ramo anônimo faz o TypeScript escolher a sobrecarga errada de `http.get` e
-   * inferir ArrayBuffer no lugar do tipo pedido.
-   */
-  private auth(): { headers: Record<string, string> } {
-    const token = localStorage.getItem('token');
-    return { headers: token ? { Authorization: `Bearer ${token}` } : {} };
-  }
-
   mine() {
-    return this.http.get<Badge[]>(`${this.API}/badges`, this.auth());
+    return this.http.get<Badge[]>(`${this.API}/badges`);
   }
 
   awards(badgeId: string) {
-    return this.http.get<BadgeAward[]>(`${this.API}/badges/${badgeId}/awards`, this.auth());
+    return this.http.get<BadgeAward[]>(`${this.API}/badges/${badgeId}/awards`);
   }
 
   /** Criação e edição vão como multipart: a imagem é o corpo. */
   create(form: FormData) {
-    return this.http.post<Badge>(`${this.API}/badges`, form, this.auth());
+    return this.http.post<Badge>(`${this.API}/badges`, form);
   }
 
   update(id: string, form: FormData) {
-    return this.http.put<Badge>(`${this.API}/badges/${id}`, form, this.auth());
+    return this.http.put<Badge>(`${this.API}/badges/${id}`, form);
   }
 
   remove(id: string) {
-    return this.http.delete(`${this.API}/badges/${id}`, this.auth());
+    return this.http.delete(`${this.API}/badges/${id}`);
   }
 
   award(badgeId: string, email: string) {
-    return this.http.post<BadgeAward>(
-      `${this.API}/badges/${badgeId}/award`,
-      { email },
-      this.auth(),
-    );
+    return this.http.post<BadgeAward>(`${this.API}/badges/${badgeId}/award`, { email });
   }
 
   revoke(badgeId: string, userId: string) {
-    return this.http.delete(`${this.API}/badges/${badgeId}/award/${userId}`, this.auth());
+    return this.http.delete(`${this.API}/badges/${badgeId}/award/${userId}`);
   }
 
   /** Do lado de quem recebeu: liga e desliga a exibição no próprio perfil. */
@@ -86,7 +72,6 @@ export class BadgeService {
     return this.http.put<{ id: string; visible: number }>(
       `${this.API}/users/me/badges/${userBadgeId}`,
       { visible },
-      this.auth(),
     );
   }
 }

@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { tap } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
@@ -65,11 +65,10 @@ export class AuthService {
    */
   trocarSenha(nova: string, atual = '') {
     return this.http
-      .put<{ ok: boolean; token: string }>(
-        `${this.USERS_API}/me/password`,
-        { nova_senha: nova, senha_atual: atual },
-        { headers: new HttpHeaders({ Authorization: `Bearer ${localStorage.getItem('token')}` }) },
-      )
+      .put<{ ok: boolean; token: string }>(`${this.USERS_API}/me/password`, {
+        nova_senha: nova,
+        senha_atual: atual,
+      })
       .pipe(
         tap(({ token }) => {
           if (!token) return;
@@ -169,18 +168,14 @@ export class AuthService {
    * clique seguinte, sem relogar.
    */
   requestOrganizer(justification: string) {
-    return this.http.post<OrganizerRequest>(
-      `${this.USERS_API}/me/organizer-request`,
-      { justification },
-      { headers: this.authHeaders() },
-    );
+    return this.http.post<OrganizerRequest>(`${this.USERS_API}/me/organizer-request`, {
+      justification,
+    });
   }
 
   /** O meu pedido mais recente, ou null se nunca pedi. */
   myOrganizerRequest() {
-    return this.http.get<OrganizerRequest | null>(`${this.USERS_API}/me/organizer-request`, {
-      headers: this.authHeaders(),
-    });
+    return this.http.get<OrganizerRequest | null>(`${this.USERS_API}/me/organizer-request`);
   }
 
   /**
@@ -194,12 +189,8 @@ export class AuthService {
    */
   refreshMe() {
     return this.http
-      .get<User>(`${this.USERS_API}/me`, { headers: this.authHeaders() })
+      .get<User>(`${this.USERS_API}/me`)
       .pipe(tap((user) => this.patchCurrentUser(user)));
-  }
-
-  private authHeaders() {
-    return new HttpHeaders({ Authorization: `Bearer ${this.token()}` });
   }
 
   // Descarta a sessão sem tirar o usuário de onde ele está. É o que a expiração

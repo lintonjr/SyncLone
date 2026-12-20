@@ -90,19 +90,13 @@ export class PlayerService {
    * continua visível para o próprio titular.
    */
   getProfile(id: string) {
-    const token = localStorage.getItem('token');
-    return this.http.get<PlayerProfile>(`${this.API}/${id}/profile`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    return this.http.get<PlayerProfile>(`${this.API}/${id}/profile`);
   }
 
   /** Liga e desliga a própria página pública. */
   setVisibility(publico: boolean) {
-    const token = localStorage.getItem('token');
-    return this.http.put<{ profile_public: number }>(
-      `${this.API}/me/profile-visibility`,
-      { profile_public: publico },
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
+    return this.http.put<{ profile_public: number }>(`${this.API}/me/profile-visibility`, {
+      profile_public: publico,
+    });
   }
 }

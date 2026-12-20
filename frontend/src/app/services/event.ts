@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -185,11 +185,6 @@ export class EventService {
 
   constructor(private http: HttpClient) {}
 
-  private authHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token');
-    return new HttpHeaders({ Authorization: `Bearer ${token}` });
-  }
-
   /**
    * Como as duas telas de torneio pedem o recorte da lista.
    *
@@ -224,9 +219,7 @@ export class EventService {
 
   /** Fechada a quem gerencia o evento: a resposta nomeia quem agiu. */
   getEventHistory(id: string) {
-    return this.http.get<EventPlayerHistory[]>(`${this.API}/${id}/history`, {
-      headers: this.authHeaders(),
-    });
+    return this.http.get<EventPlayerHistory[]>(`${this.API}/${id}/history`);
   }
 
   // Avisa sempre que o evento muda no servidor. 'update' pede um re-fetch via
@@ -242,23 +235,15 @@ export class EventService {
 
   /** Organizador aponta de que conta é a inscrição de um convidado. */
   linkGuest(eventId: string, playerId: string, email: string) {
-    return this.http.put(
-      `${this.API}/${eventId}/players/${playerId}/link`,
-      { email },
-      { headers: this.authHeaders() },
-    );
+    return this.http.put(`${this.API}/${eventId}/players/${playerId}/link`, { email });
   }
 
   createEvent(formData: FormData) {
-    return this.http.post<TournamentEvent>(this.API, formData, {
-      headers: this.authHeaders(),
-    });
+    return this.http.post<TournamentEvent>(this.API, formData);
   }
 
   updateEvent(id: string, formData: FormData) {
-    return this.http.put<TournamentEvent>(`${this.API}/${id}`, formData, {
-      headers: this.authHeaders(),
-    });
+    return this.http.put<TournamentEvent>(`${this.API}/${id}`, formData);
   }
 
   /**
@@ -277,60 +262,44 @@ export class EventService {
   }
 
   deleteEvent(id: string) {
-    return this.http.delete(`${this.API}/${id}`, { headers: this.authHeaders() });
+    return this.http.delete(`${this.API}/${id}`);
   }
 
   joinEvent(id: string) {
-    return this.http.post(`${this.API}/${id}/join`, {}, { headers: this.authHeaders() });
+    return this.http.post(`${this.API}/${id}/join`, {});
   }
 
   leaveEvent(id: string) {
-    return this.http.delete(`${this.API}/${id}/join`, { headers: this.authHeaders() });
+    return this.http.delete(`${this.API}/${id}/join`);
   }
 
   getMyEvents(recorte: RecorteEventos = {}) {
     return this.http.get<{ owned: TournamentEvent[]; joined: TournamentEvent[] }>(
       `${this.API}/user/mine`,
-      { headers: this.authHeaders(), params: this.paramsDoRecorte(recorte) },
+      { params: this.paramsDoRecorte(recorte) },
     );
   }
 
   startRound(eventId: string) {
-    return this.http.post(`${this.API}/${eventId}/rounds`, {}, { headers: this.authHeaders() });
+    return this.http.post(`${this.API}/${eventId}/rounds`, {});
   }
 
   startPlayoffs(eventId: string) {
-    return this.http.post(
-      `${this.API}/${eventId}/playoffs/start`,
-      {},
-      { headers: this.authHeaders() },
-    );
+    return this.http.post(`${this.API}/${eventId}/playoffs/start`, {});
   }
 
   // Solta o cronômetro da rodada — separado de criá-la, para os jogadores terem
   // tempo de achar a mesa antes do relógio correr.
   startRoundTimer(eventId: string, roundId: string) {
-    return this.http.post(
-      `${this.API}/${eventId}/rounds/${roundId}/timer`,
-      {},
-      { headers: this.authHeaders() },
-    );
+    return this.http.post(`${this.API}/${eventId}/rounds/${roundId}/timer`, {});
   }
 
   undoRound(eventId: string) {
-    return this.http.post(
-      `${this.API}/${eventId}/rounds/undo`,
-      {},
-      { headers: this.authHeaders() },
-    );
+    return this.http.post(`${this.API}/${eventId}/rounds/undo`, {});
   }
 
   swapPlayers(eventId: string, player1Id: string, player2Id: string) {
-    return this.http.post(
-      `${this.API}/${eventId}/rounds/swap`,
-      { player1Id, player2Id },
-      { headers: this.authHeaders() },
-    );
+    return this.http.post(`${this.API}/${eventId}/rounds/swap`, { player1Id, player2Id });
   }
 
   submitResult(
@@ -342,34 +311,23 @@ export class EventService {
     return this.http.put(
       `${this.API}/${eventId}/pairings/${pairingId}`,
       games ? { result, p1_games: games.p1, p2_games: games.p2 } : { result },
-      { headers: this.authHeaders() },
     );
   }
 
   approveResult(eventId: string, pairingId: string) {
-    return this.http.post(
-      `${this.API}/${eventId}/pairings/${pairingId}/approve`,
-      {},
-      { headers: this.authHeaders() },
-    );
+    return this.http.post(`${this.API}/${eventId}/pairings/${pairingId}/approve`, {});
   }
 
   updatePlayer(eventId: string, playerId: string, data: Partial<Player>) {
-    return this.http.put(`${this.API}/${eventId}/players/${playerId}`, data, {
-      headers: this.authHeaders(),
-    });
+    return this.http.put(`${this.API}/${eventId}/players/${playerId}`, data);
   }
 
   removePlayer(eventId: string, playerId: string) {
-    return this.http.delete(`${this.API}/${eventId}/players/${playerId}`, {
-      headers: this.authHeaders(),
-    });
+    return this.http.delete(`${this.API}/${eventId}/players/${playerId}`);
   }
 
   addPlayer(eventId: string, data: { email?: string; display_name?: string }) {
-    return this.http.post(`${this.API}/${eventId}/players`, data, {
-      headers: this.authHeaders(),
-    });
+    return this.http.post(`${this.API}/${eventId}/players`, data);
   }
 
   // Clã Fronto: o clã entra inteiro, com quatro e-mails de contas existentes —
@@ -378,18 +336,14 @@ export class EventService {
     eventId: string,
     payload: { name: string; emails?: string[]; display_names?: string[] },
   ) {
-    return this.http.post<Clan>(`${this.API}/${eventId}/clans`, payload, {
-      headers: this.authHeaders(),
-    });
+    return this.http.post<Clan>(`${this.API}/${eventId}/clans`, payload);
   }
 
   deleteClan(eventId: string, clanId: string) {
-    return this.http.delete(`${this.API}/${eventId}/clans/${clanId}`, {
-      headers: this.authHeaders(),
-    });
+    return this.http.delete(`${this.API}/${eventId}/clans/${clanId}`);
   }
 
   finishEvent(eventId: string) {
-    return this.http.post(`${this.API}/${eventId}/finish`, {}, { headers: this.authHeaders() });
+    return this.http.post(`${this.API}/${eventId}/finish`, {});
   }
 }
