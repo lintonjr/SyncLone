@@ -207,6 +207,35 @@ export class AppStack extends Stack {
       configurationSet: conjuntoEmail,
     });
 
+    /**
+     * Contagem por mensagem: enviados, entregues, devolvidos, reclamados, recusados.
+     *
+     * O `reputationMetrics` do conjunto publica só as TAXAS de retorno e
+     * reclamação — conferi a lista de métricas da conta e é isso mesmo. Sem este
+     * destino de eventos não existe `Send` nem `Delivery` por conjunto, e aí
+     * "o jogador diz que não recebeu" não tem rastro nenhum para conferir.
+     *
+     * A dimensão usa a auto-tag `ses:configuration-set`, que o próprio SES põe em
+     * toda mensagem: nenhuma mudança no backend, nenhuma tag para lembrar de
+     * mandar.
+     */
+    conjuntoEmail.addEventDestination('Metricas', {
+      destination: ses.EventDestination.cloudWatchDimensions([
+        {
+          source: ses.CloudWatchDimensionSource.MESSAGE_TAG,
+          name: 'ses:configuration-set',
+          defaultValue: conjuntoEmail.configurationSetName,
+        },
+      ]),
+      events: [
+        ses.EmailSendingEvent.SEND,
+        ses.EmailSendingEvent.DELIVERY,
+        ses.EmailSendingEvent.BOUNCE,
+        ses.EmailSendingEvent.COMPLAINT,
+        ses.EmailSendingEvent.REJECT,
+      ],
+    });
+
     // ses:SendEmail e ses:SendRawEmail, escopados à ARN desta identidade — não `*`.
     identidadeEmail.grantSendEmail(taskDef.taskRole);
 
@@ -453,6 +482,51 @@ export class AppStack extends Stack {
         treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
       }),
     ];
+    /**
+     * Reputação do envio: é o que decide se a AWS suspende o e-mail da loja.
+     *
+     * Os limiares são da documentação, não estimados: retorno de 5% põe a conta
+     * sob revisão e 10% pode suspender o envio; reclamação de 0,1% põe sob
+     * revisão e 0,5% pode suspender. Os alarmes disparam antes disso — 2% e
+     * 0,05% —, que é onde a própria AWS diz para se manter.
+     *
+     * A métrica é a `Reputation.*` que o SES publica, e não uma conta nossa de
+     * devolvidos sobre enviados: a documentação é explícita que a taxa sai de um
+     * "volume representativo" e **não bate** com a contagem de nenhum período
+     * escolhido. Calcular por fora daria um número que não é o que a AWS olha.
+     *
+     * `notBreaching` com dado ausente porque a loja passa dias sem mandar e-mail,
+     * e silêncio não é problema. E o alarme é pulador por natureza neste volume:
+     * um endereço morto entre vinte envios já são 5%. Nesta escala, qualquer
+     * devolução merece um olhar mesmo.
+     */
+    const reputacao = (nome: string) =>
+      new cloudwatch.Metric({
+        namespace: 'AWS/SES',
+        metricName: nome,
+        statistic: 'Maximum',
+        period: Duration.hours(1),
+      });
+
+    alarmes.push(
+      new cloudwatch.Alarm(this, 'EmailDevolvendoDemais', {
+        alarmDescription:
+          'Taxa de retorno do SES acima de 2%. A AWS poe a conta sob revisao em 5% e pode suspender o envio em 10%.',
+        metric: reputacao('Reputation.BounceRate'),
+        threshold: 0.02,
+        evaluationPeriods: 1,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      }),
+      new cloudwatch.Alarm(this, 'EmailMarcadoComoSpam', {
+        alarmDescription:
+          'Taxa de reclamacao do SES acima de 0,05%. A AWS poe a conta sob revisao em 0,1% e pode suspender em 0,5%.',
+        metric: reputacao('Reputation.ComplaintRate'),
+        threshold: 0.0005,
+        evaluationPeriods: 1,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      })
+    );
+
     for (const alarme of alarmes) alarme.addAlarmAction(acao);
   }
 }

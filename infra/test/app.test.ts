@@ -111,7 +111,7 @@ test('app: gatilhos — mudança de task do serviço e reconciliação a cada mi
 });
 
 test('app: alarmes com ação no tópico de alertas (e-mail do dono)', () => {
-  app.resourceCountIs('AWS::CloudWatch::Alarm', 4);
+  app.resourceCountIs('AWS::CloudWatch::Alarm', 6);
   const assinatura = unico(app, 'AWS::SNS::Subscription');
   assert.equal(assinatura.Properties.Protocol, 'email');
   assert.equal(assinatura.Properties.Endpoint, 'dono@exemplo.com');
@@ -120,6 +120,39 @@ test('app: alarmes com ação no tópico de alertas (e-mail do dono)', () => {
   }
   const semTask = Object.values(app.findResources('AWS::CloudWatch::Alarm')).find((a: any) => /Nenhuma task/.test(a.Properties.AlarmDescription)) as any;
   assert.equal(semTask.Properties.TreatMissingData, 'breaching', 'sem task não há métrica: ausência precisa alarmar');
+});
+
+test('app: a reputação do e-mail é vigiada antes dos limiares da AWS', () => {
+  const porNome = (m: string) =>
+    Object.values(app.findResources('AWS::CloudWatch::Alarm')).find(
+      (a: any) => a.Properties.MetricName === m
+    ) as any;
+
+  // Os números são da documentação da AWS, não estimados: retorno de 5% põe a
+  // conta sob revisão e 10% pode suspender o envio; reclamação de 0,1% e 0,5%.
+  // Os alarmes disparam antes, onde a própria AWS diz para se manter.
+  const retorno = porNome('Reputation.BounceRate');
+  assert.equal(retorno.Properties.Namespace, 'AWS/SES');
+  assert.ok(retorno.Properties.Threshold < 0.05, 'tem de avisar antes da revisão da AWS');
+
+  const spam = porNome('Reputation.ComplaintRate');
+  assert.ok(spam.Properties.Threshold < 0.001, 'tem de avisar antes da revisão da AWS');
+
+  // A loja passa dias sem mandar e-mail: silêncio não é problema.
+  for (const a of [retorno, spam]) assert.equal(a.Properties.TreatMissingData, 'notBreaching');
+});
+
+test('app: cada mensagem enviada deixa contagem, e não só a taxa', () => {
+  // `reputationMetrics` publica apenas as taxas. Sem destino de eventos não há
+  // Send nem Delivery, e "o jogador diz que não recebeu" fica sem rastro.
+  const destino = unico(app, 'AWS::SES::ConfigurationSetEventDestination');
+  const d = destino.Properties.EventDestination;
+  assert.deepEqual(
+    [...d.MatchingEventTypes].sort(),
+    ['bounce', 'complaint', 'delivery', 'reject', 'send']
+  );
+  // A auto-tag que o próprio SES põe: nada a mudar no backend.
+  assert.equal(d.CloudWatchDestination.DimensionConfigurations[0].DimensionName, 'ses:configuration-set');
 });
 
 test('app: modo depuração liga ECS Exec e desliga o read-only (D9)', () => {
