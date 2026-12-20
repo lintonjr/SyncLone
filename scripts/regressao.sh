@@ -17,6 +17,12 @@
 #
 #   SP=/tmp/regressao bash scripts/regressao.sh
 #
+# Rodando VARIAS vezes na mesma janela de 15 minutos, as secoes que passam por
+# rota limitada comecam a receber 429 — a suite gasta orcamento como qualquer
+# cliente, e os limites sao por IP. Isso nao acontece no CI, que sobe um Valkey
+# novo a cada job. Na sua maquina, `docker compose exec valkey valkey-cli
+# FLUSHALL` zera os contadores.
+#
 set -u
 SP="${SP:-$(mktemp -d)}"
 
@@ -798,6 +804,16 @@ chk "e diz por que, para a tela traduzir" \
   "$(body $API/users/me -H "Authorization: Bearer $SVELHO" | jqp 'd["code"]')" "api.sessionExpired"
 # A unica pessoa que NAO pode ser deslogada pela troca e quem acabou de troca-la.
 chk "o token devolvido pela troca continua valendo" "$(code $API/users/me -H "Authorization: Bearer $SNOVO")" "200"
+
+# O perfil privado passava pelo `optionalAuth`, que so conferia a assinatura: o
+# token velho continuava abrindo a pagina do dono mesmo depois da troca de senha.
+# Era a unica excecao na frase "trocar a senha derruba as sessoes".
+SUID=$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT id FROM users WHERE email='$SMAIL';" 2>/dev/null | tr -d '\r')
+body -X PUT $API/users/me/profile-visibility -H "Authorization: Bearer $SNOVO" -H 'Content-Type: application/json' -d '{"profile_public":false}' >/dev/null
+chk "com o token novo, o dono ve o proprio perfil privado" \
+  "$(code $API/users/$SUID/profile -H "Authorization: Bearer $SNOVO")" "200"
+chk "com o token velho, nao ve: segue como visitante" \
+  "$(code $API/users/$SUID/profile -H "Authorization: Bearer $SVELHO")" "403"
 # E a senha nova e a que entra, com a antiga recusada.
 chk "a senha antiga nao loga mais" \
   "$(code -X POST $API/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$SMAIL\",\"password\":\"Senha12345\"}")" "401"

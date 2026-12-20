@@ -85,6 +85,22 @@ function senhaTemporaria(tamanho = 12) {
 }
 
 /**
+ * Este token foi emitido antes da última troca de senha?
+ *
+ * Mora aqui, e não dentro de um middleware, porque dois middlewares precisam da
+ * mesma resposta: o `auth`, que exige sessão, e o `optionalAuth`, que só
+ * identifica quem chamou. Regra escrita duas vezes é regra que um dia diverge —
+ * e divergir nesta significaria "trocar a senha derruba as sessões" ser verdade
+ * em um lugar e mentira no outro.
+ *
+ * Em segundos, porque o `iat` do JWT é truncado ao segundo. Token emitido no
+ * MESMO segundo da troca sobrevive, que é o limite da granularidade dele e o que
+ * mantém de pé o token novo que a troca devolve.
+ */
+const tokenVencidoPelaSenha = (iat, senhaTrocadaEm) =>
+  !!senhaTrocadaEm && iat < Math.floor(new Date(senhaTrocadaEm).getTime() / 1000);
+
+/**
  * O instante de uma troca de senha, truncado ao segundo.
  *
  * Existe por causa de duas granularidades que não conversam. O `iat` do JWT é em
@@ -123,5 +139,6 @@ module.exports = {
   impedimentoParaAnonimizar,
   senhaTemporaria,
   instanteDaTroca,
+  tokenVencidoPelaSenha,
   dadosAnonimizados,
 };

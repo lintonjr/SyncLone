@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../db');
 const { HttpError, asyncHandler } = require('../lib/http');
 const { jwtSecret } = require('../lib/config');
-const { contaAtiva } = require('../lib/contas');
+const { contaAtiva, tokenVencidoPelaSenha } = require('../lib/contas');
 
 const authMiddleware = asyncHandler(async (req, res, next) => {
   const header = req.headers.authorization;
@@ -33,18 +33,8 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
   // desativada acima: o crachá velho não pode continuar valendo por sete dias
   // justamente quando a pessoa trocou a senha porque desconfia de alguém.
   //
-  // A comparação é contra o `iat` do token, que já vem assinado — não há lista de
-  // revogação a manter, e a consulta é a mesma de sempre com uma coluna a mais.
-  //
-  // Em segundos, e não em milissegundos: `iat` é truncado ao segundo, e a coluna
-  // é gravada pelo relógio deste mesmo processo (routes/users.js), não pelo
-  // `NOW()` do banco — comparar relógios diferentes deslogaria quem acabou de
-  // trocar a senha sempre que houvesse um segundo de diferença entre os dois.
-  //
-  // shortcut: token emitido no MESMO segundo da troca sobrevive, que é o limite
-  // da granularidade do `iat`. É também o que mantém de pé o token novo que a
-  // troca devolve. Precisão de milissegundo exigiria um campo próprio no token.
-  if (user.senha_trocada_em && decoded.iat < Math.floor(user.senha_trocada_em.getTime() / 1000)) {
+  // A regra mora em lib/contas.js porque o `optionalAuth` precisa dela também.
+  if (tokenVencidoPelaSenha(decoded.iat, user.senha_trocada_em)) {
     throw new HttpError(401, 'Session no longer valid, please log in again', 'api.sessionExpired');
   }
 

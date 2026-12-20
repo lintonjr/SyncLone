@@ -7,6 +7,7 @@ const {
   impedimentoParaAnonimizar,
   senhaTemporaria,
   instanteDaTroca,
+  tokenVencidoPelaSenha,
   dadosAnonimizados,
 } = require('../src/lib/contas');
 
@@ -120,4 +121,17 @@ test('instanteDaTroca: truncado ao segundo, porque o MySQL arredonda', () => {
   const t = instanteDaTroca();
   assert.equal(t.getMilliseconds(), 0);
   assert.ok(Math.abs(t.getTime() - Date.now()) < 1000);
+});
+
+test('tokenVencidoPelaSenha: so morre o emitido ANTES da troca', () => {
+  const trocou = new Date('2026-01-01T10:00:00.000Z');
+  const seg = Math.floor(trocou.getTime() / 1000);
+
+  assert.equal(tokenVencidoPelaSenha(seg - 1, trocou), true, 'anterior: morre');
+  // Mesmo segundo sobrevive, que é o limite da granularidade do `iat` — e é o
+  // que mantém de pé o token novo que a própria troca devolve.
+  assert.equal(tokenVencidoPelaSenha(seg, trocou), false);
+  assert.equal(tokenVencidoPelaSenha(seg + 1, trocou), false);
+  // Quem nunca trocou a senha não tem sessão a derrubar.
+  assert.equal(tokenVencidoPelaSenha(seg, null), false);
 });
