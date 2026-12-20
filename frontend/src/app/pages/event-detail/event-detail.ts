@@ -532,16 +532,31 @@ export class EventDetailComponent implements OnInit, OnDestroy {
   submitResult(pairingId: string, result: string, games?: { p1: number; p2: number } | null) {
     this.eventSvc.submitResult(this.id(), pairingId, result, games ?? undefined).subscribe({
       next: () => {
-        this.load();
+        // `refresh` e não `load`: ver o comentário em `approveResult`.
+        this.refresh();
         this.resultModal.set(null);
       },
       error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
     });
   }
 
+  /**
+   * Aprova o resultado que um jogador reportou.
+   *
+   * `refresh` e não `load`, e a diferença não é detalhe: `load` acende o
+   * `loading`, e o template inteiro vive dentro de um `@if (loading())`. Ligá-lo
+   * destrói todo o conteúdo para mostrar o spinner, o navegador perde a posição
+   * da rolagem, e a página volta montada do zero lá em cima.
+   *
+   * Num torneio com muita gente, quem aprova resultado aprova vários seguidos: a
+   * cada clique a lista era jogada fora e ele precisava rolar de volta até onde
+   * estava. `refresh` troca os dados sem desmontar nada, e as listas já são
+   * rastreadas por id — então as linhas são reaproveitadas e a rolagem fica onde
+   * estava.
+   */
   approveResult(pairingId: string) {
     this.eventSvc.approveResult(this.id(), pairingId).subscribe({
-      next: () => this.load(),
+      next: () => this.refresh(),
       error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
     });
   }
