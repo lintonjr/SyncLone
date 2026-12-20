@@ -98,7 +98,28 @@ async function avisarEquipe(tx, code, params) {
   await notifyUsers(tx, await equipeDeAvaliacaoIds(tx), code, params);
 }
 
-const buscar = (conn, id) => conn.get('SELECT * FROM avaliacoes WHERE id = ?', [id]);
+/**
+ * A OS, com ou sem trava.
+ *
+ * `travar` pede o `FOR UPDATE`, e TODA rota que muda o estado da OS precisa dele:
+ * cada passo lê o status, decide pela regra pura e só então escreve. Sem a trava
+ * isso é conferir fora da transação que vai escrever — dois pedidos simultâneos
+ * passam os dois pela mesma regra. Medido: dois cliques em "aceitar" deixavam
+ * duas linhas no histórico, e dois envios de pagamento gravavam dois
+ * comprovantes, um deles órfão no disco para sempre.
+ *
+ * A ordem de travas é sempre a mesma — a OS primeiro, o histórico depois — e
+ * nenhuma rota faz o inverso, então não há impasse a temer aqui.
+ */
+const buscar = (conn, id, { travar = false } = {}) =>
+  conn.get(`SELECT * FROM avaliacoes WHERE id = ?${travar ? ' FOR UPDATE' : ''}`, [id]);
+
+/** A mesma coisa pelo token do link público, que é como o cliente chega. */
+const buscarPorToken = (conn, token, { travar = false } = {}) =>
+  conn.get(
+    `SELECT * FROM avaliacoes WHERE token_publico = ?${travar ? ' FOR UPDATE' : ''}`,
+    [token]
+  );
 
 /**
  * A OS com o histórico que a ficha mostra.
@@ -259,57 +280,59 @@ router.put('/:id', auth, requireAvaliador, validate(schemas.editarAvaliacao), as
  * que cria o token. Antes dele não há o que mandar para ninguém.
  */
 router.post('/:id/avaliar', auth, requireAvaliador, validate(schemas.avaliarOS), asyncHandler(async (req, res) => {
-  const os = await buscar(db, req.params.id);
   const {
     link_avaliacao, valor, percentual_credito, percentual_pix,
     valor_extra, justificativa_extra,
   } = req.body;
-  barrar(impedimentoParaAvaliar({
-    os, link: link_avaliacao, valor,
-    extra: valor_extra, justificativaExtra: justificativa_extra,
-  }));
 
-  // O percentual é negociado por OS. Quem não manda nada fica com o padrão da
-  // loja, que chega na linha pelo DEFAULT da coluna — e é ele, não uma constante
-  // repetida aqui, que define o que é "o normal".
-  const v = valoresDaProposta(valor, {
-    credito: percentual_credito ?? os.percentual_credito,
-    pix: percentual_pix ?? os.percentual_pix,
-    extra: valor_extra,
-  });
-  // Justificativa sem extra não tem o que explicar; a regra já garantiu o inverso.
-  const justificativa = v.valor_extra === '0.00' ? null : justificativa_extra?.trim() || null;
-  // Uma OS que voltou para "para avaliar" perdeu o token; aqui ela ganha outro.
-  const token = os.token_publico ?? tokenPublico();
+  const os = await db.transaction(async (tx) => {
+    const os = await buscar(tx, req.params.id, { travar: true });
+    barrar(impedimentoParaAvaliar({
+      os, link: link_avaliacao, valor,
+      extra: valor_extra, justificativaExtra: justificativa_extra,
+    }));
 
-  await db.transaction(async (tx) => {
-    await tx.run(
-      `UPDATE avaliacoes
-          SET link_avaliacao = ?, valor_bruto = ?,
-              percentual_credito = ?, percentual_pix = ?,
-              valor_extra = ?, justificativa_extra = ?,
-              valor_credito = ?, valor_pix = ?,
-              token_publico = ?, status = 'avaliado'
-        WHERE id = ?`,
-      [link_avaliacao.trim(), v.valor_bruto,
-       v.percentual_credito, v.percentual_pix,
-       v.valor_extra, justificativa,
-       v.valor_credito, v.valor_pix, token, os.id]
-    );
-    await registrar(tx, {
-      avaliacaoId: os.id, acao: 'avaliada', de: os.status, para: 'avaliado',
-      // Com percentual negociável, o valor bruto sozinho não responde à pergunta
-      // que aparece meses depois: "por que esta OS pagou 55%?".
-      autor: req.user.id,
-      motivo:
-        `${formatarMoeda(v.valor_bruto)} · ${v.percentual_credito}% / ${v.percentual_pix}%` +
-        // O extra entra no histórico com a justificativa: um acréscimo sem
-        // explicação é exatamente o que ninguém consegue defender meses depois.
-        (justificativa ? ` · extra ${formatarMoeda(v.valor_extra)} (${justificativa})` : ''),
+    // O percentual é negociado por OS. Quem não manda nada fica com o padrão da
+    // loja, que chega na linha pelo DEFAULT da coluna — e é ele, não uma constante
+    // repetida aqui, que define o que é "o normal".
+    const v = valoresDaProposta(valor, {
+      credito: percentual_credito ?? os.percentual_credito,
+      pix: percentual_pix ?? os.percentual_pix,
+      extra: valor_extra,
     });
-  });
+    // Justificativa sem extra não tem o que explicar; a regra já garantiu o inverso.
+    const justificativa = v.valor_extra === '0.00' ? null : justificativa_extra?.trim() || null;
+    // Uma OS que voltou para "para avaliar" perdeu o token; aqui ela ganha outro.
+    const token = os.token_publico ?? tokenPublico();
 
-  res.json(await fichaCompleta(os.id));
+      await tx.run(
+        `UPDATE avaliacoes
+            SET link_avaliacao = ?, valor_bruto = ?,
+                percentual_credito = ?, percentual_pix = ?,
+                valor_extra = ?, justificativa_extra = ?,
+                valor_credito = ?, valor_pix = ?,
+                token_publico = ?, status = 'avaliado'
+          WHERE id = ?`,
+        [link_avaliacao.trim(), v.valor_bruto,
+         v.percentual_credito, v.percentual_pix,
+         v.valor_extra, justificativa,
+         v.valor_credito, v.valor_pix, token, os.id]
+      );
+      await registrar(tx, {
+        avaliacaoId: os.id, acao: 'avaliada', de: os.status, para: 'avaliado',
+        // Com percentual negociável, o valor bruto sozinho não responde à pergunta
+        // que aparece meses depois: "por que esta OS pagou 55%?".
+        autor: req.user.id,
+        motivo:
+          `${formatarMoeda(v.valor_bruto)} · ${v.percentual_credito}% / ${v.percentual_pix}%` +
+          // O extra entra no histórico com a justificativa: um acréscimo sem
+          // explicação é exatamente o que ninguém consegue defender meses depois.
+          (justificativa ? ` · extra ${formatarMoeda(v.valor_extra)} (${justificativa})` : ''),
+      });
+    return os;
+    });
+
+    res.json(await fichaCompleta(os.id));
 }));
 
 /**
@@ -318,17 +341,16 @@ router.post('/:id/avaliar', auth, requireAvaliador, validate(schemas.avaliarOS),
  */
 router.post('/:id/pagamento', auth, requireAvaliador, upload.single('comprovante'),
   asyncHandler(async (req, res) => {
-    const os = await buscar(db, req.params.id);
     const arquivo = publicPath(req.file);
-    const impedimento = impedimentoParaPagamento({ os, comprovante: arquivo });
-    if (impedimento) {
-      // O arquivo já subiu antes de a regra ser conferida (é o multer que o
-      // recebe): não deixar lixo no bucket faz parte de recusar.
-      if (arquivo) await removeFile(arquivo);
-      barrar(impedimento);
-    }
-
-    await db.transaction(async (tx) => {
+    let os;
+    try {
+      // A regra é conferida DENTRO da transação, com a linha travada: dois
+      // envios simultâneos passavam os dois e gravavam dois comprovantes — um
+      // deles órfão no disco para sempre, mais duas linhas de "pagamento" numa
+      // ficha que existe para auditar o que a loja pagou.
+      await db.transaction(async (tx) => {
+      os = await buscar(tx, req.params.id, { travar: true });
+      barrar(impedimentoParaPagamento({ os, comprovante: arquivo }));
       await tx.run(
         "UPDATE avaliacoes SET comprovante = ?, status = 'para_guardar' WHERE id = ?",
         [arquivo, os.id]
@@ -339,7 +361,14 @@ router.post('/:id/pagamento', auth, requireAvaliador, upload.single('comprovante
         // Com dois jeitos de pagar, "pagamento" sozinho não diz o que houve.
         motivo: os.escolha,
       });
-    });
+      });
+    } catch (err) {
+      // O arquivo sobe no multer, antes da transação. Recusado o pagamento — por
+      // regra ou por disputa com outro envio —, não deixar lixo gravado faz
+      // parte de recusar.
+      if (arquivo) await removeFile(arquivo);
+      throw err;
+    }
 
     res.json(await fichaCompleta(os.id));
   })
@@ -347,15 +376,16 @@ router.post('/:id/pagamento', auth, requireAvaliador, upload.single('comprovante
 
 /** Guardar → inserir → inserido: os passos de prateleira, sem dado a pedir. */
 router.post('/:id/avancar', auth, requireAvaliador, asyncHandler(async (req, res) => {
-  const os = await buscar(db, req.params.id);
-  barrar(impedimentoParaAvancar({ os }));
-  const destino = DEPOIS[os.status][0];
+  const os = await db.transaction(async (tx) => {
+    const os = await buscar(tx, req.params.id, { travar: true });
+    barrar(impedimentoParaAvancar({ os }));
+    const destino = DEPOIS[os.status][0];
 
-  await db.transaction(async (tx) => {
     await tx.run('UPDATE avaliacoes SET status = ? WHERE id = ?', [destino, os.id]);
     await registrar(tx, {
       avaliacaoId: os.id, acao: 'avanco', de: os.status, para: destino, autor: req.user.id,
     });
+    return os;
   });
 
   res.json(await fichaCompleta(os.id));
@@ -371,12 +401,12 @@ router.post('/:id/avancar', auth, requireAvaliador, asyncHandler(async (req, res
  */
 router.post('/:id/voltar', auth, requireAvaliador, validate(schemas.voltarAvaliacao),
   asyncHandler(async (req, res) => {
-    const os = await buscar(db, req.params.id);
-    barrar(impedimentoParaVoltar({ os, motivo: req.body.motivo }));
-    const destino = statusAnterior(os.status);
-    const novoToken = trocaOToken(os.status) ? null : os.token_publico;
+    const os = await db.transaction(async (tx) => {
+      const os = await buscar(tx, req.params.id, { travar: true });
+      barrar(impedimentoParaVoltar({ os, motivo: req.body.motivo }));
+      const destino = statusAnterior(os.status);
+      const novoToken = trocaOToken(os.status) ? null : os.token_publico;
 
-    await db.transaction(async (tx) => {
       await tx.run(
         `UPDATE avaliacoes
             SET status = ?, token_publico = ?,
@@ -389,6 +419,7 @@ router.post('/:id/voltar', auth, requireAvaliador, validate(schemas.voltarAvalia
         avaliacaoId: os.id, acao: 'retorno', de: os.status, para: destino,
         autor: req.user.id, motivo: req.body.motivo.trim(),
       });
+      return os;
     });
 
     res.json(await fichaCompleta(os.id));
@@ -454,14 +485,19 @@ router.get('/publica/:token', limitePublico, asyncHandler(async (req, res) => {
  */
 router.post('/publica/:token', limitePublico, validate(schemas.responderAvaliacao),
   asyncHandler(async (req, res) => {
-    const os = await db.get('SELECT * FROM avaliacoes WHERE token_publico = ?', [req.params.token]);
     const { resposta, escolha = null, chave_pix = null } = req.body;
-    barrar(impedimentoParaResponder({ os, resposta, escolha, chavePix: chave_pix }));
 
-    const aceitou = resposta === 'aceitar';
-    const destino = aceitou ? 'a_pagar' : 'recusada';
+    // Travada pela mesma razão das rotas da equipe: dois toques em "aceitar" no
+    // celular do cliente passavam os dois, e o histórico ficava com duas linhas.
+    // Pior, aceitar e recusar em sequência rápida gravava as duas coisas, com o
+    // status valendo a que commitou por último.
+    const os = await db.transaction(async (tx) => {
+      const os = await buscarPorToken(tx, req.params.token, { travar: true });
+      barrar(impedimentoParaResponder({ os, resposta, escolha, chavePix: chave_pix }));
 
-    await db.transaction(async (tx) => {
+      const aceitou = resposta === 'aceitar';
+      const destino = aceitou ? 'a_pagar' : 'recusada';
+
       await tx.run(
         'UPDATE avaliacoes SET status = ?, escolha = ?, chave_pix = ? WHERE id = ?',
         [destino, aceitou ? escolha : null, aceitou && escolha === 'pix' ? chave_pix.trim() : null, os.id]
@@ -477,6 +513,7 @@ router.post('/publica/:token', limitePublico, validate(schemas.responderAvaliaca
         codigo: os.codigo,
         nome: os.nome,
       });
+      return os;
     });
 
     const atualizada = await db.get('SELECT * FROM avaliacoes WHERE id = ?', [os.id]);

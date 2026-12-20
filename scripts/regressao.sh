@@ -944,5 +944,62 @@ chk "sobraram exatamente 100, e nao menos" \
 chk "e os 10 mais novos sobreviveram" \
   "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT COUNT(*) FROM notifications WHERE user_id='$NID' AND code='notif.novo';" 2>/dev/null | tr -d '\r')" "10"
 
+sec "25. A ordem de servico do balcao, de ponta a ponta"
+# O modulo que decide quanto a loja paga a uma pessoa nunca tinha sido exercitado
+# de fora: zero mencoes nesta suite ate agora. Cada passo abaixo e um estado da
+# OS, e os dois disparos em paralelo no fim sao o achado 3.
+AMAIL="aval$S@t.local"; reg "Avaliador" "$AMAIL"
+docker compose exec -T mysql mysql -uroot -proot123 manasync \
+  -e "UPDATE users SET avaliador=1 WHERE email='$AMAIL';" 2>/dev/null
+AT=$(tok "$AMAIL")
+
+# Um PNG de 1x1 de verdade: o recebimento confere os bytes, nao a extensao.
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' | base64 -d > $SP/comprovante.png
+
+OS=$(body -X POST $API/avaliacoes -H "Authorization: Bearer $AT" -H 'Content-Type: application/json' \
+  -d "{\"nome\":\"Marina Teste\",\"telefone\":\"92 99999-0000\"}" | jqp 'd["id"]')
+chk "a OS nasce para avaliar" "$(body $API/avaliacoes/$OS -H "Authorization: Bearer $AT" | jqp 'd["status"]')" "para_avaliar"
+
+body -X POST $API/avaliacoes/$OS/avaliar -H "Authorization: Bearer $AT" -H 'Content-Type: application/json' \
+  -d '{"link_avaliacao":"https://exemplo.com/lista","valor":"1000,00","percentual_credito":60,"percentual_pix":50}' > $SP/aval.json
+chk "avaliar vira proposta" "$(jqp 'd["status"]' < $SP/aval.json)" "avaliado"
+chk "e o credito sai a 60% em reais" "$(jqp 'd["valor_credito"]' < $SP/aval.json)" "600.00"
+chk "e o pix a 50%" "$(jqp 'd["valor_pix"]' < $SP/aval.json)" "500.00"
+
+TOKEN=$(jqp 'd["token_publico"]' < $SP/aval.json)
+chk "a pagina publica abre pelo link, sem conta" \
+  "$(code $API/avaliacoes/publica/$TOKEN)" "200"
+chk "e nao vaza coluna interna nenhuma" \
+  "$(body $API/avaliacoes/publica/$TOKEN | jqp "1 if 'link_avaliacao' in d or 'criada_por' in d else 0")" "0"
+
+# O cliente aceita. DOIS cliques ao mesmo tempo: e o achado 3.
+( body -X POST $API/avaliacoes/publica/$TOKEN -H 'Content-Type: application/json' -d '{"resposta":"aceitar","escolha":"credito"}' >/dev/null ) &
+( body -X POST $API/avaliacoes/publica/$TOKEN -H 'Content-Type: application/json' -d '{"resposta":"aceitar","escolha":"credito"}' >/dev/null ) &
+wait
+chk "dois cliques no aceitar deixam UMA linha no historico" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
+     "SELECT COUNT(*) FROM avaliacao_historico WHERE avaliacao_id='$OS' AND acao='aceita';" 2>/dev/null | tr -d '\r')" "1"
+chk "e a OS foi para a pagar" "$(body $API/avaliacoes/$OS -H "Authorization: Bearer $AT" | jqp 'd["status"]')" "a_pagar"
+
+# O pagamento, tambem em duplicata.
+UPLOADS_ANTES=$(contar_uploads)
+( body -X POST $API/avaliacoes/$OS/pagamento -H "Authorization: Bearer $AT" -F "comprovante=@$SP/comprovante.png" >/dev/null ) &
+( body -X POST $API/avaliacoes/$OS/pagamento -H "Authorization: Bearer $AT" -F "comprovante=@$SP/comprovante.png" >/dev/null ) &
+wait
+chk "dois envios de pagamento deixam UMA linha no historico" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
+     "SELECT COUNT(*) FROM avaliacao_historico WHERE avaliacao_id='$OS' AND acao='pagamento';" 2>/dev/null | tr -d '\r')" "1"
+
+# E o comprovante que sobrou e o unico arquivo gravado: o outro nao pode ficar
+# orfao no disco, que e o lixo que events.js se da ao trabalho de limpar.
+# Medido como DELTA da pasta: ela acumula entre execucoes da suite.
+chk "e um comprovante so ficou gravado, sem orfao" \
+  "$(( $(contar_uploads) - UPLOADS_ANTES ))" "1"
+
+chk "o pagamento ja deixou a OS para guardar" \
+  "$(body $API/avaliacoes/$OS -H "Authorization: Bearer $AT" | jqp 'd["status"]')" "para_guardar"
+chk "e avancar leva para inserir" \
+  "$(body -X POST $API/avaliacoes/$OS/avancar -H "Authorization: Bearer $AT" | jqp 'd["status"]')" "para_inserir"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
