@@ -44,17 +44,42 @@ async function notifyUsers(conn, userIds, code, params = null) {
  * Na mesma transação da escrita de propósito: um expurgo em outro lugar — cron,
  * rotina de manutenção — seria mais uma peça para existir, configurar e
  * esquecer. Aqui o crescimento é limitado no instante em que acontece.
+ *
+ * Uma consulta, e não um laço. Antes eram duas por pessoa — achar o corte e
+ * apagar daí para trás —, o que num evento de 64 jogadores dava até 128 idas ao
+ * banco em série, com a linha do evento travada durante todas elas (a rota que
+ * cria rodada trava o evento primeiro, desde o conserto do impasse). As consultas
+ * eram rápidas; o custo era a viagem.
+ *
+ * E o laço tinha um defeito além da lentidão: ele apagava com
+ * `created_at <= corte`, e `created_at` é `datetime(3)`. Vários avisos nascem da
+ * MESMA ação e dividem o milissegundo — e aí o `<=` levava todos os empatados
+ * junto. Medido: pessoa com 100 avisos no mesmo instante mais 10 novos ficava
+ * com 11, não com 100.
+ *
+ * `ORDER BY created_at DESC, id DESC` torna a ordem total: com empate no
+ * milissegundo, o desempate é arbitrário mas determinado, e sobram exatamente
+ * `TETO_POR_USUARIO`.
+ *
+ * A tabela derivada não é enfeite: o MySQL recusa apagar de uma tabela que
+ * aparece direto na subconsulta, e envolvê-la num `SELECT` à parte a materializa.
  */
 async function aparar(conn, userIds) {
-  for (const userId of userIds) {
-    const corte = await conn.get(
-      'SELECT created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1 OFFSET ?',
-      [userId, TETO_POR_USUARIO]
-    );
-    if (!corte) continue;
-    await conn.run('DELETE FROM notifications WHERE user_id = ? AND created_at <= ?',
-      [userId, corte.created_at]);
-  }
+  const marcadores = userIds.map(() => '?').join(',');
+  await conn.run(
+    `DELETE FROM notifications
+      WHERE id IN (
+        SELECT id FROM (
+          SELECT id,
+                 ROW_NUMBER() OVER (PARTITION BY user_id
+                                    ORDER BY created_at DESC, id DESC) AS pos
+            FROM notifications
+           WHERE user_id IN (${marcadores})
+        ) AS ordenadas
+       WHERE pos > ?
+      )`,
+    [...userIds, TETO_POR_USUARIO]
+  );
 }
 
 /**

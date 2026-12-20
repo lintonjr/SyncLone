@@ -913,5 +913,36 @@ chk "outra conta, mesmo IP, continua funcionando" \
 for _ in $(seq 1 4); do code -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"fantasma$S@t.local\"}"; echo; done > $SP/fantasma.txt
 chk "conta inexistente tambem e limitada, sem revelar nada" "$(tail -1 $SP/fantasma.txt)" "429"
 
+sec "24. O teto de notificacoes guarda 100, mesmo com empate de horario"
+# O aparo era um laco: duas consultas por pessoa, e o DELETE usava
+# `created_at <= corte`. Varios avisos nascem da MESMA acao e podem dividir o
+# milissegundo — e nesse caso o <= levava TODOS os empatados junto, deixando a
+# pessoa com menos de 100 em vez de 100.
+NMAIL="notif$S@t.local"; reg "Notif" "$NMAIL"
+NID=$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT id FROM users WHERE email='$NMAIL';" 2>/dev/null | tr -d '\r')
+
+# 100 avisos no MESMO instante, mais 10 mais novos e distintos: 110 no total.
+docker compose exec -T mysql mysql -uroot -proot123 manasync -e "
+  INSERT INTO notifications (id, user_id, code, created_at)
+  SELECT UUID(), '$NID', 'notif.teste', '2026-01-01 10:00:00.000'
+    FROM information_schema.columns LIMIT 100;
+  INSERT INTO notifications (id, user_id, code, created_at)
+  SELECT UUID(), '$NID', 'notif.novo', DATE_ADD('2026-02-01 10:00:00.000', INTERVAL seq SECOND)
+    FROM (SELECT 1 seq UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5
+          UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10) s;
+" 2>/dev/null
+chk "cenario montado com 110 avisos" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT COUNT(*) FROM notifications WHERE user_id='$NID';" 2>/dev/null | tr -d '\r')" "110"
+
+# Um aviso novo qualquer dispara o aparo. O organizador inscreve a pessoa num
+# evento, que e a notificacao mais barata de provocar.
+NEV=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Notif $S" -F "game=Magic" -F "date=2026-10-01T19:00:00Z" -F "test_event=true" | jqp 'd["id"]')
+body -X POST $API/events/$NEV/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"email\":\"$NMAIL\"}" >/dev/null
+
+chk "sobraram exatamente 100, e nao menos" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT COUNT(*) FROM notifications WHERE user_id='$NID';" 2>/dev/null | tr -d '\r')" "100"
+chk "e os 10 mais novos sobreviveram" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT COUNT(*) FROM notifications WHERE user_id='$NID' AND code='notif.novo';" 2>/dev/null | tr -d '\r')" "10"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
