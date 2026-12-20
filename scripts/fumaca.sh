@@ -53,9 +53,25 @@ r="$(pedir "$URL/")"
 checar "HSTS presente" "$([ -n "$(cabecalho_de strict-transport-security <<<"$r")" ] && echo 0 || echo 1)"
 checar "nosniff presente" "$([ "$(cabecalho_de x-content-type-options <<<"$r")" = nosniff ] && echo 0 || echo 1)"
 
+# O stream de um evento que nao existe tem de ser recusado. Antes ele abria: era
+# por ai que mil ids aleatorios enchiam a task de ouvintes e de assinaturas no
+# Valkey, por um caminho sem autenticacao nenhuma.
 r="$(curl_ -sS -N -o /dev/null -D - -m 3 "$URL/api/events/fumaca/stream" 2>/dev/null | tr -d '\r')"
-checar "stream SSE abre como text/event-stream" \
-  "$([[ "$(cabecalho_de content-type <<<"$r")" == text/event-stream* ]] && echo 0 || echo 1)"
+checar "stream de evento inexistente e recusado" \
+  "$([[ "$(head -1 <<<"$r")" == *" 404"* ]] && echo 0 || echo 1)"
+
+# E o de um evento de verdade tem de abrir como text/event-stream. Pega o
+# primeiro da lista publica; sem nenhum evento publicado nao ha o que checar, e
+# ficar vermelho por isso seria ruido.
+EV_ID="$(curl_ -sS -m 10 "$URL/api/events?limit=1" 2>/dev/null \
+  | python3 -c "import sys,json;d=json.load(sys.stdin);print(d[0]['id'] if d else '')" 2>/dev/null)"
+if [ -n "$EV_ID" ]; then
+  r="$(curl_ -sS -N -o /dev/null -D - -m 3 "$URL/api/events/$EV_ID/stream" 2>/dev/null | tr -d '\r')"
+  checar "stream de evento real abre como text/event-stream" \
+    "$([[ "$(cabecalho_de content-type <<<"$r")" == text/event-stream* ]] && echo 0 || echo 1)"
+else
+  printf ' \033[33m--\033[0m sem evento publico: pulando o content-type do stream\n'
+fi
 
 if [ "${FUMACA_PULAR_ORIGEM:-0}" != "1" ]; then
   mapfile -t IPS < <(dig_ +short A "origin.$DOMINIO" | sed '/^$/d')

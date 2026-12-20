@@ -15,7 +15,19 @@ function umSite(defeitos = {}) {
       if (req.headers['x-origin-verify'] && defeitos.headerForjadoBarrado) return res.writeHead(403, seguranca).end();
       return res.writeHead(200, { ...seguranca, 'content-type': 'application/json' }).end('{"status":"ok"}');
     }
+    // A lista pública, de onde a fumaça tira um evento de verdade para abrir o
+    // stream. Vazia quando o defeito pede, para exercitar o caminho do pulo.
+    if (url.startsWith('/api/events?')) {
+      const corpo = defeitos.semEventoPublico ? '[]' : '[{"id":"ev1"}]';
+      return res.writeHead(200, { ...seguranca, 'content-type': 'application/json' }).end(corpo);
+    }
+    // Espelha o servidor de verdade: só o evento que existe abre stream. Antes
+    // esta réplica abria para qualquer id, e por isso não teria pego a ausência
+    // da checagem de existência no produto.
     if (url.startsWith('/api/events/') && url.endsWith('/stream')) {
+      if (!url.startsWith('/api/events/ev1/')) {
+        return res.writeHead(404, { ...seguranca, 'content-type': 'application/json' }).end('{"error":"Event not found"}');
+      }
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       return res.write(': ping\n\n');
     }
