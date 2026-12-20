@@ -59,6 +59,71 @@ const credentialLimiter = rateLimit({
   ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
 });
 
+/**
+ * O teto do pedido de recuperação de senha, separado do de credenciais.
+ *
+ * Separado porque o de cima **não conta nada aqui**. Ele é montado com
+ * `skipSuccessfulRequests`, que ignora toda resposta abaixo de 400 — e esta rota
+ * responde 200 sempre, por desenho, para não dizer se a conta existe. As duas
+ * decisões estão certas separadas e se anulam juntas: medido antes deste
+ * limitador, 25 pedidos viravam 25 e-mails na caixa de uma pessoa.
+ *
+ * A chave continua sendo IP **mais e-mail**, e isso é o que mantém a loja de pé:
+ * os celulares de um torneio saem todos pelo mesmo IP público atrás do NAT, e um
+ * teto por IP travaria a segunda pessoa que esquecesse a senha na mesma noite.
+ *
+ * Três é folgado para quem precisa — um pedido, mais duas tentativas se o e-mail
+ * demorar — e pouco para quem quer encher caixa alheia.
+ *
+ * O 429 não revela cadastro: como nada é pulado, conta que não existe gasta
+ * orçamento igual e recebe a mesma recusa na mesma hora.
+ *
+ * shortcut: o teto é por IP mais e-mail, então quem troca de IP multiplica o
+ * limite — cinco endereços de saída mandam quinze por janela. Contra o atacante
+ * real de uma loja (um jogador irritado, um laço de curl) isso fecha a porta.
+ * Subir para uma guarda por conta no banco quando a plataforma passar de uma
+ * loja — e aí resolvendo antes a ordem de travas, porque `reset-password` trava
+ * `password_resets` e depois `users`, e a guarda faria o inverso.
+ */
+const recuperacaoLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${String(req.body?.email ?? '').toLowerCase()}`,
+  message: { error: 'Too many reset requests. Please wait a few minutes.', code: 'api.muitosPedidosDeSenha' },
+  ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
+});
+
+/**
+ * O teto de quem consome o link, também separado — e por um motivo oposto ao de
+ * cima: aqui o `credentialLimiter` é apertado demais, não frouxo.
+ *
+ * A chave dele é IP **mais e-mail**, e o corpo desta rota não tem e-mail: a chave
+ * degenera para `ip:` vazio, e **todas as redefinições de um IP passam a dividir
+ * um único orçamento de dez falhas**. Numa loja atrás de NAT, dez links vencidos
+ * em quinze minutos travam a redefinição de todo mundo — e quem é travado é
+ * justamente quem não consegue entrar.
+ *
+ * Foi a própria suíte de regressão que mostrou isso: ela testa link inválido de
+ * propósito, e ao rodar duas vezes seguidas começou a receber 429 no caminho
+ * feliz.
+ *
+ * Por IP e com teto alto: o token tem 256 bits sorteados, então adivinhá-lo é
+ * inviável com qualquer teto, e o limite existe só para que ninguém *tente* em
+ * volume. Trinta é folgado para uma loja inteira e continua limitado.
+ */
+const tokenLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  message: { error: 'Too many attempts. Please wait a few minutes and try again.' },
+  ...(valkey && { store: new ValkeyStore({ cliente: valkey.comandos }), passOnStoreError: true }),
+});
+
 router.post('/register', credentialLimiter, validate(schemas.register), asyncHandler(async (req, res) => {
   const { display_name, email, password } = req.body;
 
@@ -115,7 +180,7 @@ router.post('/login', credentialLimiter, validate(schemas.login), asyncHandler(a
  * Respondendo primeiro, o tempo até o primeiro byte é o mesmo para todo mundo, e
  * o que acontece depois é invisível de fora.
  */
-router.post('/forgot-password', credentialLimiter, validate(schemas.forgotPassword), asyncHandler(async (req, res) => {
+router.post('/forgot-password', recuperacaoLimiter, validate(schemas.forgotPassword), asyncHandler(async (req, res) => {
   res.json({ message: 'If that email exists, a reset link was sent.' });
 
   // Daqui para baixo a resposta já saiu. Nada pode lançar para o handler de erro:
@@ -172,7 +237,7 @@ async function enviarLinkDeRedefinicao(email) {
  * token, e por isso tudo acontece dentro da transação, com a linha travada —
  * dois cliques no mesmo link do e-mail são dois consumos do mesmo token.
  */
-router.post('/reset-password', credentialLimiter, validate(schemas.resetPassword), asyncHandler(async (req, res) => {
+router.post('/reset-password', tokenLimiter, validate(schemas.resetPassword), asyncHandler(async (req, res) => {
   const hash = resumo(req.body.token);
 
   await db.transaction(async (tx) => {

@@ -817,6 +817,8 @@ R1=$(body -X POST $API/auth/forgot-password -H 'Content-Type: application/json' 
 # alguns milissegundos depois dela. Esperar por CONDICAO e nao por tempo fixo e o
 # que mantem isto estavel num runner lento.
 TOKS_ANTES=$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'token=')
+LOJA_ANTES=$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'conta na MercadiaStore')
+PT_ANTES=$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'Alguém pediu')
 R2=$(body -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"$RMAIL\"}" | jqp 'd["message"]')
 chk "conta que existe e que nao existe dao a mesma resposta" "$R1" "$R2"
 espere 15 "o e-mail com o link saiu depois da resposta" \
@@ -834,10 +836,13 @@ chk "e o token do link nao e o que esta no banco" \
   "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
      "SELECT COUNT(*) FROM password_resets WHERE token_hash = '$RTOK';" 2>/dev/null | tr -d '\r')" "0"
 
+# Contadas como DELTA, nao no total: o log acumula entre execucoes da suite, e a
+# primeira versao destas duas asserçoes passava na estreia e quebrava na segunda
+# rodada. Teste que depende de historico e teste intermitente.
 chk "o e-mail nomeia a loja, para nao parecer phishing" \
-  "$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'conta na MercadiaStore')" "1"
+  "$([ "$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'conta na MercadiaStore')" -gt "$LOJA_ANTES" ] && echo sim || echo nao)" "sim"
 chk "e esta escrito em portugues de verdade" \
-  "$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'Alguém pediu')" "1"
+  "$([ "$(docker compose logs --no-color --tail 400 backend 2>/dev/null | grep -c 'Alguém pediu')" -gt "$PT_ANTES" ] && echo sim || echo nao)" "sim"
 
 chk "token inventado nao redefine nada" \
   "$(body -X POST $API/auth/reset-password -H 'Content-Type: application/json' -d '{"token":"inventado","nova_senha":"Nova12345"}' | jqp 'd["code"]')" "api.resetInvalido"
@@ -882,6 +887,31 @@ chk "quatro jogadores em duas mesas, nao quatro" "$(body $API/events/$CEV | jqp 
 fecha $CEV
 chk "a vitoria da rodada vale 3 pontos, nao 6" \
   "$(body $API/events/$CEV | jqp 'max(p["points"] for p in d["players"])')" "3"
+
+sec "23. Ninguem enche a caixa de ninguem com link de redefinicao"
+# O limitador ESTAVA na rota e nao contava nada: montado com
+# skipSuccessfulRequests, ele ignora resposta abaixo de 400, e esta rota responde
+# 200 sempre por desenho. Medido antes do conserto: 25 pedidos, 25 e-mails.
+FMAIL="flood$S@t.local"; reg "Flood" "$FMAIL"
+FOUTRO="outro$S@t.local"; reg "Outro" "$FOUTRO"
+
+for _ in $(seq 1 10); do code -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"$FMAIL\"}"; echo; done > $SP/flood.txt
+
+chk "dez pedidos geram tres links, nao dez" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
+     "SELECT COUNT(*) FROM password_resets WHERE user_id=(SELECT id FROM users WHERE email='$FMAIL');" 2>/dev/null | tr -d '\r')" "3"
+chk "os tres primeiros passam" "$(grep -c 200 $SP/flood.txt)" "3"
+chk "e do quarto em diante o teto responde" "$(grep -c 429 $SP/flood.txt)" "7"
+
+# A asserçao que importa: a chave inclui o e-mail, entao a loja inteira atras do
+# mesmo IP nao trava porque UMA pessoa pediu demais.
+chk "outra conta, mesmo IP, continua funcionando" \
+  "$(code -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"$FOUTRO\"}")" "200"
+
+# E conta que nao existe consome or\u00e7amento igual: e o que impede o 429 de
+# virar um verificador de cadastro.
+for _ in $(seq 1 4); do code -X POST $API/auth/forgot-password -H 'Content-Type: application/json' -d "{\"email\":\"fantasma$S@t.local\"}"; echo; done > $SP/fantasma.txt
+chk "conta inexistente tambem e limitada, sem revelar nada" "$(tail -1 $SP/fantasma.txt)" "429"
 
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

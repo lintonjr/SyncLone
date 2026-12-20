@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth';
+import { mensagemDeErro } from '../../i18n/i18n';
 
 @Component({
   selector: 'app-forgot-password',
@@ -21,7 +22,7 @@ export class ForgotPasswordComponent {
 
   submit() {
     if (!this.email()) {
-      this.error.set('Email is required');
+      this.error.set(this.i18n.t('forgot.emailObrigatorio'));
       return;
     }
     this.loading.set(true);
@@ -30,8 +31,10 @@ export class ForgotPasswordComponent {
         this.sent.set(true);
         this.loading.set(false);
       },
-      error: () => {
-        this.error.set('Something went wrong');
+      error: (err) => {
+        // Vem do servidor traduzível: o teto de pedidos responde 429 com código,
+        // e dizer "espere alguns minutos" é melhor que um erro genérico.
+        this.error.set(mensagemDeErro(this.i18n, err));
         this.loading.set(false);
       },
     });

@@ -166,6 +166,8 @@ export const EN: Record<string, string> = {
   'api.roleUnchanged': 'This account already has that role',
   'api.roundNotFound': 'Round not found',
   'api.semRetorno': 'This status cannot be stepped back.',
+  'api.muitosPedidosDeSenha':
+    'You have requested the link a few times already. Please wait a few minutes.',
   'api.resetInvalido': 'This link has expired or was already used. Request a new one.',
   'api.senhaAtualErrada': 'The current password does not match',
   'api.sessionExpired': 'Your session is no longer valid — please log in again',
@@ -502,6 +504,7 @@ export const EN: Record<string, string> = {
   'events.filters.view': 'View mode',
   'events.filters.viewList': 'List view',
   'events.filters.viewPoster': 'Poster view',
+  'forgot.emailObrigatorio': 'Please enter your email.',
   'forgot.back': '← Back to Login',
   'forgot.sent': 'Check your email for a reset link.',
   'forgot.submit': 'Send reset link',

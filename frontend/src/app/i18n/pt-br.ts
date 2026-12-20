@@ -167,6 +167,8 @@ export const PT_BR: Record<string, string> = {
   'api.roleUnchanged': 'Esta conta já está nesse papel',
   'api.roundNotFound': 'Rodada não encontrada',
   'api.semRetorno': 'Este status não tem volta.',
+  'api.muitosPedidosDeSenha':
+    'Você já pediu o link algumas vezes. Espere alguns minutos e tente de novo.',
   'api.resetInvalido': 'Este link expirou ou já foi usado. Peça um novo.',
   'api.senhaAtualErrada': 'A senha atual não confere',
   'api.sessionExpired': 'Sua sessão não é mais válida — entre de novo',
@@ -504,6 +506,7 @@ export const PT_BR: Record<string, string> = {
   'events.filters.view': 'Modo de exibição',
   'events.filters.viewList': 'Ver em lista',
   'events.filters.viewPoster': 'Ver em pôster',
+  'forgot.emailObrigatorio': 'Escreva o seu e-mail.',
   'forgot.back': '← Voltar ao login',
   'forgot.sent': 'Confira o seu e-mail: enviamos um link de redefinição.',
   'forgot.submit': 'Enviar link de recuperação',
