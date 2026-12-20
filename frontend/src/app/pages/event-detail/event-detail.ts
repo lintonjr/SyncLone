@@ -393,6 +393,7 @@ export class EventDetailComponent implements OnInit, OnDestroy {
   }
 
   private streamSub?: Subscription;
+  private refreshTimer?: ReturnType<typeof setTimeout>;
 
   ngOnInit() {
     this.load();
@@ -404,13 +405,39 @@ export class EventDetailComponent implements OnInit, OnDestroy {
         this.router.navigate(['/']);
         return;
       }
-      this.refresh();
+      this.agendarRefresh();
     });
     this.clock = setInterval(() => this.now.set(Date.now()), 1000);
   }
 
+  /**
+   * Recarrega daqui a pouco, e não agora.
+   *
+   * Ao iniciar uma rodada, TODOS os celulares do torneio recebem o aviso no mesmo
+   * instante e pediam o evento inteiro juntos — quatro consultas cada, contra um
+   * pool de dez conexões. Num evento de 64 pessoas é uma rajada de centenas de
+   * consultas no mesmo segundo, justamente quando todo mundo está olhando a tela
+   * procurando a própria mesa.
+   *
+   * O atraso aleatório espalha a rajada; o "já tem um agendado" junta vários
+   * avisos seguidos numa recarga só, que é o caso de quem lança resultados em
+   * sequência.
+   */
+  private agendarRefresh() {
+    if (this.refreshTimer) return;
+    this.refreshTimer = setTimeout(
+      () => {
+        this.refreshTimer = undefined;
+        this.refresh();
+      },
+      300 + Math.random() * 700,
+    );
+  }
+
   ngOnDestroy() {
     this.streamSub?.unsubscribe();
+    // Sem isto, uma recarga agendada dispararia depois da tela sair.
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
     if (this.clock) clearInterval(this.clock);
   }
 

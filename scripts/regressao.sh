@@ -1023,5 +1023,20 @@ chk "a home sem busca nao gasta orcamento" "$(code "$API/events")" "200"
 chk "busca com texto gigante responde, cortada" \
   "$(code "$API/events?q=$(printf 'a%.0s' $(seq 1 300))")" "200"
 
+sec "27. Encerrar torneio duas vezes nao reavisa todo mundo"
+# A rota nao conferia se o evento ja estava encerrado: o segundo clique gravava o
+# mesmo status e mandava "o torneio acabou" de novo para todos os inscritos.
+XEV=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Encerra $S" -F "game=Magic" -F "date=2026-10-01T19:00:00Z" -F "test_event=true" | jqp 'd["id"]')
+XMAIL="encerra$S@t.local"; reg "Encerra" "$XMAIL"
+body -X POST $API/events/$XEV/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"email\":\"$XMAIL\"}" >/dev/null
+XID=$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT id FROM users WHERE email='$XMAIL';" 2>/dev/null | tr -d '\r')
+
+chk "o primeiro encerra" "$(code -X POST $API/events/$XEV/finish -H "Authorization: Bearer $OT")" "200"
+chk "e o segundo e recusado, em vez de reavisar" \
+  "$(body -X POST $API/events/$XEV/finish -H "Authorization: Bearer $OT" | jqp 'd["code"]')" "api.eventFinished"
+chk "um aviso de torneio encerrado, nao dois" \
+  "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
+     "SELECT COUNT(*) FROM notifications WHERE user_id='$XID' AND code='notif.eventFinished';" 2>/dev/null | tr -d '\r')" "1"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

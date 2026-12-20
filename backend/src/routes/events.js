@@ -1257,7 +1257,10 @@ router.delete('/:id/players/:playerId', auth, asyncHandler(async (req, res) => {
 
 // Auth: finish event (owner only)
 router.post('/:id/finish', auth, asyncHandler(async (req, res) => {
-  const event = await managedEvent(db, req.params.id, req.user.id);
+  // `liveManagedEvent` e não `managedEvent`: sem a checagem de evento já
+  // encerrado, apertar "encerrar" duas vezes mandava o aviso "o torneio acabou"
+  // duas vezes para todos os jogadores com conta.
+  const event = await liveManagedEvent(db, req.params.id, req.user.id);
   await db.run("UPDATE events SET status = 'completed' WHERE id = ?", [req.params.id]);
   await notifyUsers(db, await activeEventUserIds(db, req.params.id), 'notif.eventFinished', { evento: event.name });
   eventStream.broadcast(req.params.id);

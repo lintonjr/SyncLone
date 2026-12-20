@@ -102,9 +102,30 @@ export class AuthService {
     private router: Router,
   ) {}
 
+  /**
+   * O usuário guardado, ou nada.
+   *
+   * O `JSON.parse` vai dentro de um `try` porque isto roda na criação do serviço,
+   * antes de a tela desenhar qualquer coisa: um valor inválido no armazenamento —
+   * um `setItem` interrompido, um formato de versão antiga, uma extensão do
+   * navegador — lançava aqui e deixava a pessoa com tela branca em TODAS as
+   * páginas, inclusive a de login. Sem conseguir nem deslogar para se livrar.
+   *
+   * A chave quebrada é apagada: se ela não serve para nada, deixá-la ali só
+   * repetiria o problema no próximo carregamento.
+   */
   private loadUser(): User | null {
-    const raw = localStorage.getItem('user');
-    return raw ? JSON.parse(raw) : null;
+    try {
+      const raw = localStorage.getItem('user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      try {
+        localStorage.removeItem('user');
+      } catch {
+        // armazenamento bloqueado: nada a limpar, e seguir como visitante serve
+      }
+      return null;
+    }
   }
 
   register(payload: { display_name: string; email: string; password: string }) {
