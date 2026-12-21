@@ -37,6 +37,7 @@
     $('#local-endereco').textContent = EVENTO.endereco;
     $('#local-quando').textContent = `${quando} · ${EVENTO.local}`;
     $('#local-mapa').href = EVENTO.mapa;
+    $('#link-sympla').href = EVENTO.sympla;
     $('#rodape-insta').href = EVENTO.instagram;
     $('#rodape-insta').textContent = EVENTO.arroba;
     document.title = `${EVENTO.nome} — ${EVENTO.chamada}`;
@@ -76,7 +77,8 @@
           ${linha('Formato', t.formato)}
           ${linha('Dia', t.dia)}
           ${linha('Horário', t.hora)}
-          ${linha('Inscrição', t.inscricao)}
+          <li><span>Inscrição</span><b><a href="${esc(EVENTO.sympla)}"
+              target="_blank" rel="noopener">Sympla</a></b></li>
           ${linha('Premiação', t.premiacao)}
         </ul>
         ${t.obs ? `<p class="dica">${esc(t.obs)}</p>` : ''}
@@ -84,15 +86,6 @@
           <a class="btn btn-sm ${t.destaque ? 'btn-branco' : ''}" href="#inscricao"
              data-torneio="${esc(t.id)}">Quero disputar</a>
         </p>
-      </article>`).join('');
-  }
-
-  /* Side events não têm inscrição pelo site — os cards são só informativos. */
-  function sides() {
-    $('#lista-sides').innerHTML = SIDE_EVENTS.map((s) => `
-      <article class="card">
-        <h3>${esc(s.nome)}</h3>
-        <p>${esc(s.detalhe)}</p>
       </article>`).join('');
   }
 
@@ -164,8 +157,23 @@
     return i;
   }
 
+  /* O comprovante do Sympla. As mesmas regras valem de novo no Apps Script:
+     este arquivo roda no navegador de quem envia, então aqui não protege nada. */
+  const TIPOS_COMPROVANTE = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+  const MAX_COMPROVANTE = 5 * 1024 * 1024;
+
+  /* O Apps Script não recebe multipart, então o arquivo viaja em base64 no JSON. */
+  function leBase64(file) {
+    return new Promise((ok, falha) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result).split(',')[1]);
+      r.onerror = () => falha(new Error('não deu para ler o arquivo'));
+      r.readAsDataURL(file);
+    });
+  }
+
   /* Menoridade vale no dia do evento, não no dia da inscrição. */
-  const DIA_DO_EVENTO = new Date('2026-12-18T00:00:00');
+  const DIA_DO_EVENTO = new Date('2027-01-09T00:00:00');
 
   function valida(d) {
     const e = [];
@@ -181,6 +189,12 @@
     }
 
     if (!d.torneios.length) e.push('Escolha pelo menos um torneio.');
+    if (!d.comprovante) e.push('Anexe o comprovante da inscrição no Sympla.');
+    else if (TIPOS_COMPROVANTE.indexOf(d.comprovante.type) === -1) {
+      e.push('O comprovante precisa ser PDF, PNG, JPG ou WebP.');
+    } else if (d.comprovante.size > MAX_COMPROVANTE) {
+      e.push('O comprovante passa de 5 MB. Mande o PDF do Sympla ou uma foto menor.');
+    }
     if (!d.aceite) e.push('É preciso aceitar o regulamento para se inscrever.');
     return e;
   }
@@ -219,6 +233,7 @@
         responsavel: $('#responsavel').value,
         playerId: $('#playerId').value,
         aceite: $('#aceite').checked,
+        comprovante: $('#comprovante').files[0] || null,
         sobrenome: $('#sobrenome').value, // honeypot
         torneios: Array.from(form.querySelectorAll('input[name=torneios]:checked')).map((c) => c.value),
       };
@@ -230,8 +245,9 @@
       }
 
       if (!ENDPOINT_INSCRICAO) {
-        mostraErro('As inscrições ainda não abriram. Acompanhe o <a href="' +
-          esc(EVENTO.instagram) + '" target="_blank" rel="noopener">' + esc(EVENTO.arroba) + '</a>.');
+        mostraErro('A confirmação pelo site ainda não está no ar. Garanta sua inscrição no ' +
+          '<a href="' + esc(EVENTO.sympla) + '" target="_blank" rel="noopener">Sympla</a> e fale com a ' +
+          'gente no <a href="' + esc(EVENTO.instagram) + '" target="_blank" rel="noopener">Instagram</a>.');
         return;
       }
 
@@ -240,11 +256,19 @@
       $('#aviso-erro').hidden = true;
 
       try {
+        const corpo = Object.assign({}, d, {
+          comprovante: {
+            nome: d.comprovante.name,
+            tipo: d.comprovante.type,
+            dados: await leBase64(d.comprovante),
+          },
+        });
+
         // text/plain evita o preflight CORS, que o Apps Script não responde
         const r = await fetch(ENDPOINT_INSCRICAO, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(d),
+          body: JSON.stringify(corpo),
         });
         const res = await r.json();
 
@@ -256,8 +280,8 @@
 
         form.innerHTML = `
           <div class="aviso aviso--ok" role="status">
-            <strong>Inscrição confirmada!</strong><br>
-            Mandamos os detalhes para <b>${esc(d.email)}</b>.
+            <strong>Confirmação recebida!</strong><br>
+            Conferimos seu comprovante e mandamos os detalhes para <b>${esc(d.email)}</b>.
             No dia, procure o credenciamento no Piso L2 com um documento com foto.
           </div>`;
         form.scrollIntoView({ block: 'center' });
@@ -284,7 +308,6 @@
   /* ---------------------------------------------------------------------- */
   textos();
   torneios();
-  sides();
   atracoes();
   lojas();
   comidas();

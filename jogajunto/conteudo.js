@@ -7,24 +7,27 @@ const EVENTO = {
   nome: 'Joga Junto',
   chamada: 'O grande encontro de jogos analógicos de Manaus',
   slogan: 'Menos telas, mais encontros.',
-  datas: '18 e 19 de dezembro',
+  datas: '9 e 10 de janeiro',
   horario: '14h às 22h',
   local: 'Manaus Plaza Shopping · Piso L2',
   endereco: 'Av. Djalma Batista, 2100 — Manaus Plaza Shopping, L2, Manaus/AM',
   mapa: 'https://maps.google.com/?q=Manaus+Plaza+Shopping+Av+Djalma+Batista+2100',
   instagram: 'https://instagram.com/jogajunto.manaus',
+  /* Onde a inscrição é vendida. O link do Sympla sem os parâmetros de campanha. */
+  sympla: 'https://www.sympla.com.br/evento/jj-plaza-joga-junto-no-manaus-plaza-shopping/3663022',
   arroba: '@jogajunto.manaus',
 };
 
 /* Endpoint do Google Apps Script que grava na planilha.
    Troque pela URL que o Apps Script devolve ao publicar (ver README.md).
-   Enquanto estiver vazio, o formulário avisa que as inscrições ainda não abriram. */
+   Enquanto estiver vazio, o formulário manda a pessoa direto para o Sympla. */
 const ENDPOINT_INSCRICAO = ''; // PLACEHOLDER
 
 /* --------------------------------------------------------------------------
    TORNEIOS DE TCG
    vagas: número = lotação do lote; null = sem limite publicado ainda.
-   Só o Pokémon Standard tem número fechado até agora.
+   A inscrição de todos é vendida no Sympla (EVENTO.sympla), por isso não há
+   campo de valor aqui: quem manda no preço é a página do Sympla.
    -------------------------------------------------------------------------- */
 const TORNEIOS = [
   {
@@ -33,24 +36,22 @@ const TORNEIOS = [
     nome: 'Pokémon Standard',
     destaque: true,
     formato: 'Standard',
-    dia: '18/12',            // PLACEHOLDER
-    hora: 'a confirmar',     // PLACEHOLDER
+    dia: '09 e 10/01',
+    hora: '14h',
     vagas: 100,
     lote: 'Lote 1',
-    inscricao: 'a confirmar', // PLACEHOLDER — valor ou "gratuito"
     premiacao: 'Premiação do parceiro',
-    obs: 'Torneio principal do evento.',
+    obs: 'Torneio principal do evento. O corte (top cut) é no dia 10.',
   },
   {
     id: 'one-piece',
     jogo: 'One Piece',
     nome: 'One Piece Card Game',
-    formato: 'a confirmar',   // PLACEHOLDER
-    dia: 'a confirmar',       // PLACEHOLDER
-    hora: 'a confirmar',      // PLACEHOLDER
-    vagas: null,              // PLACEHOLDER
+    formato: 'Standard',
+    dia: '10/01',
+    hora: '14h45',
+    vagas: 24,
     lote: '',
-    inscricao: 'a confirmar', // PLACEHOLDER
     premiacao: 'a confirmar', // PLACEHOLDER
     obs: '',
   },
@@ -59,11 +60,10 @@ const TORNEIOS = [
     jogo: 'Yu-Gi-Oh!',
     nome: 'Yu-Gi-Oh!',
     formato: 'a confirmar',   // PLACEHOLDER
-    dia: 'a confirmar',       // PLACEHOLDER
-    hora: 'a confirmar',      // PLACEHOLDER
-    vagas: null,              // PLACEHOLDER
+    dia: '10/01',
+    hora: '14h15',
+    vagas: 80,
     lote: '',
-    inscricao: 'a confirmar', // PLACEHOLDER
     premiacao: 'a confirmar', // PLACEHOLDER
     obs: '',
   },
@@ -71,12 +71,11 @@ const TORNEIOS = [
     id: 'lorcana',
     jogo: 'Lorcana',
     nome: 'Disney Lorcana',
-    formato: 'a confirmar',   // PLACEHOLDER
-    dia: 'a confirmar',       // PLACEHOLDER
-    hora: 'a confirmar',      // PLACEHOLDER
-    vagas: null,              // PLACEHOLDER
+    formato: 'Set Championship',
+    dia: '10/01',
+    hora: '14h',
+    vagas: 24,
     lote: '',
-    inscricao: 'a confirmar', // PLACEHOLDER
     premiacao: 'a confirmar', // PLACEHOLDER
     obs: '',
   },
@@ -84,24 +83,14 @@ const TORNEIOS = [
     id: 'riftbound',
     jogo: 'Riftbound',
     nome: 'Riftbound',
-    formato: 'a confirmar',   // PLACEHOLDER
-    dia: 'a confirmar',       // PLACEHOLDER
-    hora: 'a confirmar',      // PLACEHOLDER
-    vagas: null,              // PLACEHOLDER
+    formato: 'Standard',
+    dia: '09/01',
+    hora: '14h30',
+    vagas: 24,
     lote: '',
-    inscricao: 'a confirmar', // PLACEHOLDER
     premiacao: 'a confirmar', // PLACEHOLDER
     obs: '',
   },
-];
-
-/* --------------------------------------------------------------------------
-   SIDE EVENTS DE POKÉMON — entram na mesma inscrição, como opção extra.
-   -------------------------------------------------------------------------- */
-const SIDE_EVENTS = [
-  { id: 'side-1', nome: 'Side Event Pokémon 1', detalhe: 'Formato e horário a confirmar', vagas: null }, // PLACEHOLDER
-  { id: 'side-2', nome: 'Side Event Pokémon 2', detalhe: 'Formato e horário a confirmar', vagas: null }, // PLACEHOLDER
-  { id: 'side-3', nome: 'Side Event Pokémon 3', detalhe: 'Formato e horário a confirmar', vagas: null }, // PLACEHOLDER
 ];
 
 /* --------------------------------------------------------------------------
@@ -124,9 +113,9 @@ const ATRACOES = [
    (ex.: 'assets/img/loja-fulano.png') quando as artes chegarem.
    -------------------------------------------------------------------------- */
 const LOJAS = [
-  { nome: 'Loja parceira 1', logo: null, site: null }, // PLACEHOLDER
-  { nome: 'Loja parceira 2', logo: null, site: null }, // PLACEHOLDER
-  { nome: 'Loja parceira 3', logo: null, site: null }, // PLACEHOLDER
+  { nome: 'Daisuki', logo: 'assets/img/daisuki.webp', site: null },
+  { nome: 'Mercadia', logo: 'assets/img/mercadia.webp', site: null },
+  { nome: 'Mimiso', logo: 'assets/img/mimiso.webp', site: null },
 ];
 
 /* --------------------------------------------------------------------------

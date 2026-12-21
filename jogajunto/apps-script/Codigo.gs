@@ -18,8 +18,23 @@ var LIMITES = {
 
 var CABECALHO = [
   'Data/hora', 'Nome', 'WhatsApp', 'E-mail', 'Nascimento', 'Idade no evento',
-  'Responsável', 'ID de jogador', 'Torneios', 'Aceite'
+  'Responsável', 'ID de jogador', 'Torneios', 'Aceite', 'Comprovante'
 ];
+
+/* O comprovante do Sympla vai para uma pasta do Drive da conta que publicou o
+   script; a planilha guarda só o link. A pasta é criada na primeira inscrição. */
+var PASTA_COMPROVANTES = 'Joga Junto — comprovantes';
+var MAX_COMPROVANTE = 5 * 1024 * 1024;
+
+/* Tipo aceito -> como o arquivo começa de verdade, em hexadecimal. Conferir a
+   assinatura é o que impede alguém de mandar um .html se dizendo PNG: o tipo
+   declarado vem de fora e vale o que qualquer texto vindo de fora vale. */
+var ASSINATURAS = {
+  'image/png':       ['89504e47'],
+  'image/jpeg':      ['ffd8ff'],
+  'image/webp':      ['52494646'],
+  'application/pdf': ['25504446']
+};
 
 /* -------------------------------------------------------------------------- */
 function doGet(e) {
@@ -69,6 +84,9 @@ function doPost(e) {
     if (!torneios.length)                     return erro('Nenhum torneio escolhido.');
     if (d.aceite !== true)                    return erro('É preciso aceitar o regulamento.');
 
+    var comprovante = conferirComprovante(d.comprovante);
+    if (comprovante.erro)                     return erro(comprovante.erro);
+
     var sheet = aba();
     var ocupadas = contar(sheet);
 
@@ -88,10 +106,14 @@ function doPost(e) {
       });
     }
 
+    // só agora o arquivo vai para o Drive: inscrição recusada não deixa lixo lá
+    var linkComprovante = salvarComprovante(comprovante, nome);
+
     // celula() em tudo que é texto livre: a planilha executa fórmula ao abrir.
     sheet.appendRow([
       new Date(), celula(nome), celula(fone), celula(email), celula(nasc), idade,
-      celula(d.responsavel), celula(d.playerId), celula(torneios.join(', ')), 'Sim'
+      celula(d.responsavel), celula(d.playerId), celula(torneios.join(', ')), 'Sim',
+      linkComprovante
     ]);
 
     ocupadas = contar(sheet);
@@ -102,6 +124,58 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Devolve { bytes, tipo } ou { erro } — sem tocar no Drive: o arquivo só é
+   gravado depois que o resto da inscrição passou. */
+function conferirComprovante(c) {
+  if (!c || typeof c !== 'object') return { erro: 'Falta o comprovante da inscrição no Sympla.' };
+
+  var tipo = texto(c.tipo);
+  if (!ASSINATURAS[tipo]) return { erro: 'O comprovante precisa ser PDF, PNG, JPG ou WebP.' };
+
+  var bytes;
+  try {
+    bytes = Utilities.base64Decode(String(c.dados || ''));
+  } catch (err) {
+    bytes = null;
+  }
+  if (!bytes || !bytes.length) return { erro: 'Não deu para ler o comprovante. Anexe de novo.' };
+  if (bytes.length > MAX_COMPROVANTE) return { erro: 'O comprovante passa de 5 MB.' };
+  if (!assinaturaConfere(bytes, tipo)) {
+    return { erro: 'Esse arquivo não é o PDF ou a imagem que ele diz ser.' };
+  }
+  return { bytes: bytes, tipo: tipo };
+}
+
+function assinaturaConfere(bytes, tipo) {
+  var hex = '';
+  for (var i = 0; i < 4 && i < bytes.length; i++) {
+    // base64Decode devolve bytes com sinal: -1 é 0xff
+    hex += ('0' + (bytes[i] & 0xff).toString(16)).slice(-2);
+  }
+  var aceitas = ASSINATURAS[tipo];
+  for (var j = 0; j < aceitas.length; j++) {
+    if (hex.indexOf(aceitas[j]) === 0) return true;
+  }
+  return false;
+}
+
+/* Grava o arquivo no Drive e devolve o link. */
+function salvarComprovante(checado, nome) {
+  var ext = checado.tipo === 'application/pdf' ? '.pdf' : '.' + checado.tipo.split('/')[1];
+  // o nome vem de fora: só letras, números e espaço entram no nome do arquivo
+  var limpo = nome.replace(/[^\w\s.-]/g, '').trim().slice(0, 60) || 'inscrito';
+  var arquivo = pastaDeComprovantes().createFile(
+    Utilities.newBlob(checado.bytes, checado.tipo, limpo + ' ' + Date.now() + ext)
+  );
+  return arquivo.getUrl();
+}
+
+function pastaDeComprovantes() {
+  var achadas = DriveApp.getFoldersByName(PASTA_COMPROVANTES);
+  return achadas.hasNext() ? achadas.next() : DriveApp.createFolder(PASTA_COMPROVANTES);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -156,7 +230,7 @@ function jaInscrito(sheet, email, torneios) {
 function idadeNoEvento(nascimento) {
   var n = new Date(nascimento + 'T00:00:00');
   if (isNaN(n.getTime())) return null;
-  var ref = new Date('2026-12-18T00:00:00');
+  var ref = new Date('2027-01-09T00:00:00');
   var i = ref.getFullYear() - n.getFullYear();
   var m = ref.getMonth() - n.getMonth();
   if (m < 0 || (m === 0 && ref.getDate() < n.getDate())) i--;

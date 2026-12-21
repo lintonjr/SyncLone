@@ -1,8 +1,10 @@
 # Hotsite Joga Junto
 
-Página do evento de 18 e 19 de dezembro, no Manaus Plaza Shopping (Piso L2).
+Página do evento de 9 e 10 de janeiro, no Manaus Plaza Shopping (Piso L2).
 HTML, CSS e JavaScript puros — sem build, sem dependência, sem servidor.
-As inscrições vão direto para uma planilha do Google.
+A inscrição é vendida no **Sympla**; o formulário do site é a confirmação, onde
+o jogador anexa o comprovante. Os dados caem numa planilha do Google e o
+comprovante numa pasta do Drive da mesma conta.
 
 ```
 index.html              a página
@@ -24,8 +26,8 @@ python3 -m http.server 8777
 
 ## Ligar as inscrições na planilha
 
-Enquanto este passo não for feito, o formulário valida tudo mas avisa que as
-inscrições ainda não abriram. Ninguém perde dado.
+Enquanto este passo não for feito, o formulário valida tudo mas manda a pessoa
+para o Sympla em vez de enviar. Ninguém perde dado.
 
 1. Crie uma planilha nova no Google Sheets.
 2. **Extensões → Apps Script**. Apague o que estiver lá e cole o conteúdo de
@@ -43,7 +45,13 @@ inscrições ainda não abriram. Ninguém perde dado.
    const ENDPOINT_INSCRICAO = 'https://script.google.com/macros/s/AKfy.../exec';
    ```
 
-5. A aba `Inscrições` é criada sozinha na primeira inscrição.
+5. A aba `Inscrições` e a pasta `Joga Junto — comprovantes` no Drive são criadas
+   sozinhas na primeira inscrição. Na primeira publicação o Google vai pedir
+   autorização de acesso ao Drive — é essa pasta.
+
+> Se a aba `Inscrições` já existir de antes, acrescente a coluna **Comprovante**
+> no fim do cabeçalho. O script grava o link nessa posição de qualquer jeito; o
+> cabeçalho é só para quem lê a planilha.
 
 > Toda vez que você alterar o `Codigo.gs`, publique uma **nova versão**
 > (Implantar → Gerenciar implantações → editar → Versão: Nova). Sem isso o
@@ -75,8 +83,7 @@ Tudo que falta confirmar está marcado com `PLACEHOLDER` em `conteudo.js`:
 grep -n PLACEHOLDER conteudo.js
 ```
 
-- **Torneios**: horário, formato, valor e premiação dos 4 torneios além do Pokémon
-- **Side events**: nome e horário dos três
+- **Torneios**: premiação e o formato de Yu-Gi-Oh! (o valor fica no Sympla)
 - **Lojas**: troque `logo: null` pelo caminho do arquivo, ex.
   `logo: 'assets/img/loja-fulano.png'`. Enquanto for `null`, aparece
   "logo em breve" num slot tracejado
@@ -96,8 +103,9 @@ node --test apps-script/teste.js
 ```
 
 Cobrem o que não dá para conferir clicando: o limite de 100 vagas, a recusa do
-101º inscrito, menor de idade sem responsável, e-mail repetido no mesmo torneio
-e a isca anti-robô.
+101º inscrito, menor de idade sem responsável, e-mail repetido no mesmo torneio,
+a isca anti-robô e o comprovante — tamanho, tipo e a recusa de um arquivo que
+mente sobre o que é.
 
 ## Publicar
 
@@ -133,5 +141,11 @@ conseguiria se inscrever.
 ## Privacidade
 
 A planilha guarda nome, WhatsApp, e-mail, data de nascimento e — para menores —
-o nome do responsável. Mantenha o compartilhamento dela restrito a quem
-organiza e apague os dados quando o evento acabar.
+o nome do responsável. A pasta do Drive guarda os comprovantes, que costumam
+trazer o nome e o e-mail de novo, às vezes os quatro últimos dígitos do cartão.
+Mantenha o compartilhamento dos dois restrito a quem organiza e apague tudo
+quando o evento acabar.
+
+O comprovante é aceito só como PDF, PNG, JPG ou WebP, até 5 MB, e o script
+confere os primeiros bytes do arquivo: o tipo declarado pelo navegador vem de
+fora e não vale como prova.

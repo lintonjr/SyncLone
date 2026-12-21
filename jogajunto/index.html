@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Joga Junto — O grande encontro de jogos analógicos de Manaus</title>
-<meta name="description" content="18 e 19 de dezembro, das 14h às 22h, no Manaus Plaza Shopping (Piso L2). Torneios de TCG, jogos de tabuleiro, RPG, xadrez, swordplay e mais. Menos telas, mais encontros.">
+<meta name="description" content="9 e 10 de janeiro, das 14h às 22h, no Manaus Plaza Shopping (Piso L2). Torneios de TCG, jogos de tabuleiro, RPG, xadrez, swordplay e mais. Menos telas, mais encontros.">
 <meta name="theme-color" content="#5b1d8f">
 
 <meta property="og:type" content="website">
-<meta property="og:title" content="Joga Junto — 18 e 19 de dezembro em Manaus">
+<meta property="og:title" content="Joga Junto — 9 e 10 de janeiro em Manaus">
 <meta property="og:description" content="Torneios de TCG, tabuleiro, RPG e muito mais. Manaus Plaza Shopping, Piso L2. Menos telas, mais encontros.">
 <meta property="og:image" content="assets/img/og-jogajunto.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -45,7 +45,7 @@
 
     <h1>O grande encontro de <span class="amarelo">jogos analógicos</span> de Manaus</h1>
 
-    <p class="hero__quando" id="hero-quando">18 e 19 de dezembro · 14h às 22h</p>
+    <p class="hero__quando" id="hero-quando">9 e 10 de janeiro · 14h às 22h</p>
     <p class="hero__onde" id="hero-onde">Manaus Plaza Shopping · Piso L2</p>
 
     <div class="hero__cta">
@@ -67,7 +67,7 @@
       <h2>A rodada não acabava cedo.<br>O celular ficava <span class="marca">longe</span>.</h2>
       <p>Tem coisa que nenhuma tecnologia consegue substituir: a diversão de estar entre amigos,
          as risadas e as histórias que nascem de uma boa partida.</p>
-      <p>Em dezembro, a gente devolve a mesa para você — dois dias de jogo, para quem já joga
+      <p>Em janeiro, a gente devolve a mesa para você — dois dias de jogo, para quem já joga
          e para quem quer aprender.</p>
     </div>
   </section>
@@ -79,22 +79,11 @@
     <div class="wrap">
       <div class="sec-topo">
         <h2>Torneios de TCG</h2>
-        <p><span class="pilula">Inscrição pelo site</span></p>
+        <p><span class="pilula">Inscrição no Sympla</span></p>
       </div>
       <div class="grid grid-3" id="lista-torneios">
         <!-- preenchido por main.js a partir de conteudo.js -->
       </div>
-    </div>
-  </section>
-
-  <!-- ====================== SIDE EVENTS ======================= -->
-  <section class="bg-amarelo" id="side-events">
-    <div class="wrap">
-      <div class="sec-topo">
-        <h2>Side events de Pokémon</h2>
-        <p>Partidas extras ao longo dos dois dias, além do torneio principal.</p>
-      </div>
-      <div class="grid grid-3" id="lista-sides"></div>
     </div>
   </section>
 
@@ -140,7 +129,11 @@
     <div class="wrap">
       <div class="sec-topo">
         <h2>Inscrição nos torneios</h2>
-        <p>Preencha uma vez e escolha todos os torneios que quiser disputar.</p>
+        <p>A inscrição é vendida no Sympla. Depois de comprar, volte aqui, preencha
+           os dados uma vez e anexe o comprovante — é com ele que a organização
+           confere sua vaga e monta as mesas.</p>
+        <p><a class="btn btn-branco" id="link-sympla" href="#" target="_blank" rel="noopener">
+           Comprar inscrição no Sympla</a></p>
       </div>
 
       <!-- method=post: se o JS não carregar, o submit nativo não leva nome,
@@ -189,6 +182,14 @@
           <p class="dica">Se você não tem ou não lembra, deixe em branco — a gente resolve no credenciamento.</p>
         </div>
 
+        <div class="campo">
+          <label for="comprovante">Comprovante da inscrição no Sympla *</label>
+          <input type="file" id="comprovante" name="comprovante" required
+                 accept="image/png,image/jpeg,image/webp,application/pdf">
+          <p class="dica">O PDF ou a imagem que o Sympla mandou por e-mail — ou um print.
+             PDF, PNG, JPG ou WebP, até 5 MB.</p>
+        </div>
+
         <!-- isca anti-robô: humano nunca vê, logo nunca preenche -->
         <div class="mel" aria-hidden="true">
           <label for="sobrenome">Não preencha este campo</label>
@@ -215,7 +216,7 @@
     <div class="wrap sec-topo">
       <h2>Como chegar</h2>
       <p id="local-endereco">Av. Djalma Batista, 2100 — Manaus Plaza Shopping, L2, Manaus/AM</p>
-      <p id="local-quando">18 e 19 de dezembro · 14h às 22h</p>
+      <p id="local-quando">9 e 10 de janeiro · 14h às 22h</p>
       <p><a class="btn btn-sm" id="local-mapa" href="#" target="_blank" rel="noopener">Abrir no mapa</a></p>
     </div>
   </section>
