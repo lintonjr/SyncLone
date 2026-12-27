@@ -395,8 +395,11 @@
     height: 100%;
   }
 
+  /* `relative` e não `static`: o fundo desfocado é absoluto e, sem posição
+     aqui, pintava por cima da faixa empilhada — título, selos e o botão de
+     entrar sumiam atrás da capa. */
   .banner-overlay {
-    position: static;
+    position: relative;
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
