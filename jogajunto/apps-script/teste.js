@@ -11,10 +11,12 @@ function planilhaFalsa(linhas) {
   const dados = linhas || [];
   const sheet = {
     getLastRow: () => dados.length + 1, // +1 do cabeçalho
+    getLastColumn: () => 12,
     appendRow: (r) => dados.push(r),
     getRange: (lin, col, nLin, nCol) => ({
       getValues: () => dados.slice(lin - 2, lin - 2 + nLin).map((r) => r.slice(col - 1, col - 1 + nCol)),
       setFontWeight: () => {},
+      setValues: () => ({ setFontWeight: () => {} }),
     }),
     setFrozenRows: () => {},
     _dados: dados,
@@ -116,12 +118,21 @@ test('o 101º inscrito no Pokémon Standard é recusado', () => {
   assert.strictEqual(sheet._dados.length, 100, 'não pode gravar depois de lotar');
 });
 
-test('torneio sem limite aceita além de 100', () => {
-  const muitos = Array.from({ length: 150 }, (_, i) =>
+test('o 25º inscrito num torneio de 24 vagas é recusado', () => {
+  const cheias = Array.from({ length: 24 }, (_, i) =>
     [new Date(), 'J' + i, '92999990000', `x${i}@exemplo.com`, '1995-01-01', 31, '', '', 'lorcana', 'Sim']);
-  const sheet = planilhaFalsa(muitos);
+  const sheet = planilhaFalsa(cheias);
   const r = post(carregar(sheet), valido({ torneios: ['lorcana'] }));
-  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.ok, false);
+  assert.match(r.erro, /esgotado/i);
+  assert.strictEqual(sheet._dados.length, 24, 'não pode gravar depois de lotar');
+});
+
+test('o 24º ainda entra', () => {
+  const quase = Array.from({ length: 23 }, (_, i) =>
+    [new Date(), 'J' + i, '92999990000', `x${i}@exemplo.com`, '1995-01-01', 31, '', '', 'lorcana', 'Sim']);
+  const sheet = planilhaFalsa(quase);
+  assert.strictEqual(post(carregar(sheet), valido({ torneios: ['lorcana'] })).ok, true);
 });
 
 test('mesmo e-mail não ocupa duas vagas do mesmo torneio', () => {
@@ -252,4 +263,46 @@ test('nome com fórmula não contamina o nome do arquivo no Drive', () => {
   const drive = [];
   post(carregar(sheet, drive), valido({ nome: '=IMPORTXML("http://mal/","//a") /../etc' }));
   assert.ok(!/[=("]/.test(drive[0].nome), `nome de arquivo perigoso: ${drive[0].nome}`);
+});
+
+/* [data, nome, fone, email, nasc, idade, resp, id, torneios, aceite, comprovante, cancelado] */
+function linha(i, torneio, cancelado) {
+  return [new Date(), 'J' + i, '92999990000', `x${i}@exemplo.com`, '1995-01-01', 31,
+          '', '', torneio, 'Sim', 'link', cancelado || ''];
+}
+
+test('inscrição cancelada devolve a vaga', () => {
+  const cheias = Array.from({ length: 24 }, (_, i) => linha(i, 'lorcana'));
+  cheias[0][11] = 'sim';                       // uma cancelada
+  const sheet = planilhaFalsa(cheias);
+  const api = carregar(sheet);
+  assert.strictEqual(api.contar(sheet).lorcana, 23, 'a cancelada não conta');
+  assert.strictEqual(post(api, valido({ torneios: ['lorcana'] })).ok, true);
+});
+
+test('qualquer texto na coluna Cancelado vale, não só "sim"', () => {
+  for (const marca of ['sim', 'x', 'Sim', '28/12/2026', 'desistiu']) {
+    const uma = [linha(0, 'lorcana', marca)];
+    assert.strictEqual(carregar(planilhaFalsa(uma)).contar(planilhaFalsa(uma)).lorcana,
+      undefined, `"${marca}" devia cancelar`);
+  }
+});
+
+test('quem cancelou pode se inscrever de novo no mesmo torneio', () => {
+  const sheet = planilhaFalsa([
+    [new Date(), 'Fulano', '92999990000', 'fulano@exemplo.com', '1995-01-01', 31,
+     '', '', 'lorcana', 'Sim', 'link', 'sim'],
+  ]);
+  const r = post(carregar(sheet), valido({ email: 'fulano@exemplo.com', torneios: ['lorcana'] }));
+  assert.strictEqual(r.ok, true, 'o cancelado não pode travar como duplicado');
+});
+
+test('inscrição ativa continua travando o duplicado', () => {
+  const sheet = planilhaFalsa([
+    [new Date(), 'Fulano', '92999990000', 'fulano@exemplo.com', '1995-01-01', 31,
+     '', '', 'lorcana', 'Sim', 'link', ''],
+  ]);
+  const r = post(carregar(sheet), valido({ email: 'fulano@exemplo.com', torneios: ['lorcana'] }));
+  assert.strictEqual(r.ok, false);
+  assert.match(r.erro, /já está inscrito/i);
 });

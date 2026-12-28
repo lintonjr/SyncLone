@@ -246,7 +246,7 @@ section { padding: 4.5rem 0; }
 .selo--vagas { background: var(--amarelo); color: var(--roxo-escuro); }
 .selo--esgotado { background: var(--roxo-escuro); color: var(--branco); }
 
-/* --- lojas / comidas ------------------------------------------------------ */
+/* --- lojas --------------------------------------------------------------- */
 .logo-slot {
   position: relative;
   aspect-ratio: 16 / 9;

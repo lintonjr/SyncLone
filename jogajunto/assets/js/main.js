@@ -109,14 +109,6 @@
     }).join('');
   }
 
-  function comidas() {
-    $('#lista-comidas').innerHTML = COMIDAS.map((c) => `
-      <article class="card">
-        <h3>${esc(c.nome)}</h3>
-        <p>${esc(c.detalhe)}</p>
-      </article>`).join('');
-  }
-
   /* ---------------------------------------------------------------------- */
   /*  Opções do formulário                                                   */
   /* ---------------------------------------------------------------------- */
@@ -281,7 +273,7 @@
         form.innerHTML = `
           <div class="aviso aviso--ok" role="status">
             <strong>Confirmação recebida!</strong><br>
-            Conferimos seu comprovante e mandamos os detalhes para <b>${esc(d.email)}</b>.
+            Guardamos seu comprovante e sua vaga está registrada em <b>${esc(d.email)}</b>.
             No dia, procure o credenciamento no Piso L2 com um documento com foto.
           </div>`;
         form.scrollIntoView({ block: 'center' });
@@ -310,7 +302,6 @@
   torneios();
   atracoes();
   lojas();
-  comidas();
   opcoes();
   atalhos();
   formulario();

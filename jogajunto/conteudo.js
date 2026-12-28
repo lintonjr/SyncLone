@@ -21,7 +21,7 @@ const EVENTO = {
 /* Endpoint do Google Apps Script que grava na planilha.
    Troque pela URL que o Apps Script devolve ao publicar (ver README.md).
    Enquanto estiver vazio, o formulário manda a pessoa direto para o Sympla. */
-const ENDPOINT_INSCRICAO = ''; // PLACEHOLDER
+const ENDPOINT_INSCRICAO = 'https://script.google.com/macros/s/AKfycbz4zsu_0Ege-fyKtlp7wy_5jUYnHWqz3wvATXWofmPoQD6H3-b7PZsHEmsOUnvrQuY/exec';
 
 /* --------------------------------------------------------------------------
    TORNEIOS DE TCG
@@ -36,12 +36,12 @@ const TORNEIOS = [
     nome: 'Pokémon Standard',
     destaque: true,
     formato: 'Standard',
-    dia: '09 e 10/01',
-    hora: '14h',
+    dia: '10/01',
+    hora: '12h',
     vagas: 100,
     lote: 'Lote 1',
     premiacao: 'Premiação do parceiro',
-    obs: 'Torneio principal do evento. O corte (top cut) é no dia 10.',
+    obs: 'Torneio principal do evento. O corte (top cut) é no mesmo dia.',
   },
   {
     id: 'one-piece',
@@ -52,7 +52,7 @@ const TORNEIOS = [
     hora: '14h45',
     vagas: 24,
     lote: '',
-    premiacao: 'a confirmar', // PLACEHOLDER
+    premiacao: '3 caixas de EB05',
     obs: '',
   },
   {
@@ -60,7 +60,7 @@ const TORNEIOS = [
     jogo: 'Yu-Gi-Oh!',
     nome: 'Yu-Gi-Oh!',
     formato: 'a confirmar',   // PLACEHOLDER
-    dia: '10/01',
+    dia: '09/01',
     hora: '14h15',
     vagas: 80,
     lote: '',
@@ -73,10 +73,10 @@ const TORNEIOS = [
     nome: 'Disney Lorcana',
     formato: 'Set Championship',
     dia: '10/01',
-    hora: '14h',
+    hora: '13h',
     vagas: 24,
     lote: '',
-    premiacao: 'a confirmar', // PLACEHOLDER
+    premiacao: 'Promos e playmat',
     obs: '',
   },
   {
@@ -88,7 +88,7 @@ const TORNEIOS = [
     hora: '14h30',
     vagas: 24,
     lote: '',
-    premiacao: 'a confirmar', // PLACEHOLDER
+    premiacao: '2 caixas de Vendetta',
     obs: '',
   },
 ];
@@ -118,11 +118,3 @@ const LOJAS = [
   { nome: 'Mimiso', logo: 'assets/img/mimiso.webp', site: null },
 ];
 
-/* --------------------------------------------------------------------------
-   COMIDAS E DEMAIS ATRAÇÕES — tudo a confirmar por enquanto.
-   -------------------------------------------------------------------------- */
-const COMIDAS = [
-  { nome: 'Praça de alimentação', detalhe: 'Parceiros a confirmar' }, // PLACEHOLDER
-  { nome: 'Food trucks',          detalhe: 'A confirmar' },           // PLACEHOLDER
-  { nome: 'Cafeteria',            detalhe: 'A confirmar' },           // PLACEHOLDER
-];

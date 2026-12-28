@@ -13,12 +13,16 @@ var TORNEIOS = ['pokemon-standard', 'one-piece', 'yugioh', 'lorcana', 'riftbound
 /* Limite de vagas por torneio. ESTA é a lista que vale — o site só mostra,
    quem recusa é aqui. Torneio ausente desta lista = sem limite. */
 var LIMITES = {
-  'pokemon-standard': 100   // Lote 1
+  'pokemon-standard': 100,  // Lote 1
+  'yugioh':            80,
+  'one-piece':         24,
+  'lorcana':           24,
+  'riftbound':         24
 };
 
 var CABECALHO = [
   'Data/hora', 'Nome', 'WhatsApp', 'E-mail', 'Nascimento', 'Idade no evento',
-  'Responsável', 'ID de jogador', 'Torneios', 'Aceite', 'Comprovante'
+  'Responsável', 'ID de jogador', 'Torneios', 'Aceite', 'Comprovante', 'Cancelado'
 ];
 
 /* O comprovante do Sympla vai para uma pasta do Drive da conta que publicou o
@@ -113,7 +117,7 @@ function doPost(e) {
     sheet.appendRow([
       new Date(), celula(nome), celula(fone), celula(email), celula(nasc), idade,
       celula(d.responsavel), celula(d.playerId), celula(torneios.join(', ')), 'Sim',
-      linkComprovante
+      linkComprovante, ''
     ]);
 
     ocupadas = contar(sheet);
@@ -182,6 +186,9 @@ function pastaDeComprovantes() {
 function aba() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var s = ss.getSheetByName(ABA);
+  if (s && s.getLastColumn() < CABECALHO.length) {
+    s.getRange(1, 1, 1, CABECALHO.length).setValues([CABECALHO]).setFontWeight('bold');
+  }
   if (!s) {
     s = ss.insertSheet(ABA);
     s.appendRow(CABECALHO);
@@ -191,15 +198,23 @@ function aba() {
   return s;
 }
 
-/* Quantas inscrições cada torneio já tem. */
+/* Qualquer coisa escrita na coluna Cancelado tira a inscrição da conta. Vale
+   qualquer texto de propósito: quem opera a planilha escreve "sim", um x ou a
+   data, e qualquer um dos três funciona. */
+function cancelada(linha) {
+  return String(linha[CABECALHO.indexOf('Cancelado')] || '').trim() !== '';
+}
+
+/* Quantas inscrições cada torneio já tem, sem contar as canceladas. */
 function contar(sheet) {
   var n = sheet.getLastRow();
   var out = {};
   if (n < 2) return out;
-  var col = CABECALHO.indexOf('Torneios') + 1;
-  var vals = sheet.getRange(2, col, n - 1, 1).getValues();
+  var cT = CABECALHO.indexOf('Torneios');
+  var vals = sheet.getRange(2, 1, n - 1, CABECALHO.length).getValues();
   for (var i = 0; i < vals.length; i++) {
-    var ts = String(vals[i][0]).split(',');
+    if (cancelada(vals[i])) continue;
+    var ts = String(vals[i][cT]).split(',');
     for (var j = 0; j < ts.length; j++) {
       var t = ts[j].trim();
       if (t) out[t] = (out[t] || 0) + 1;
@@ -216,6 +231,7 @@ function jaInscrito(sheet, email, torneios) {
   var vals = sheet.getRange(2, 1, n - 1, CABECALHO.length).getValues();
   var alvo = email.toLowerCase();
   for (var i = 0; i < vals.length; i++) {
+    if (cancelada(vals[i])) continue;
     // celula() pode ter posto um apóstrofo na frente (e-mail começando com '+')
     if (String(vals[i][cE - 1]).trim().replace(/^'/, '').toLowerCase() !== alvo) continue;
     var ts = String(vals[i][cT - 1]).split(',').map(function (s) { return s.trim(); });

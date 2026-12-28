@@ -8,7 +8,7 @@ comprovante numa pasta do Drive da mesma conta.
 
 ```
 index.html              a página
-conteudo.js             textos, torneios, lojas, comidas  ← é aqui que você edita
+conteudo.js             textos, torneios, lojas           ← é aqui que você edita
 assets/css/style.css    estilo
 assets/js/main.js       monta as listas e envia a inscrição
 assets/img/             logo, favicon e imagem de compartilhamento
@@ -75,6 +75,19 @@ O contador na tela ("restam 37 de 100") é carregado da planilha quando a págin
 abre. Se o Google estiver fora do ar, o contador simplesmente não aparece e o
 resto da página continua funcionando.
 
+## Cancelar uma inscrição
+
+Não apague a linha: escreva qualquer coisa na coluna **Cancelado** (`sim`, um
+`x`, a data — vale qualquer texto). A vaga volta na conta imediatamente e o
+histórico de quem desistiu fica na planilha. O site mostra o número novo no
+próximo carregamento, sem republicar nada.
+
+Quem cancelou pode se inscrever de novo no mesmo torneio: a trava de e-mail
+duplicado ignora as linhas canceladas.
+
+O comprovante continua no Drive — a coluna guarda só o link. Se o cancelamento
+for por privacidade, apague o arquivo na pasta também.
+
 ## Trocar os placeholders
 
 Tudo que falta confirmar está marcado com `PLACEHOLDER` em `conteudo.js`:
@@ -87,7 +100,6 @@ grep -n PLACEHOLDER conteudo.js
 - **Lojas**: troque `logo: null` pelo caminho do arquivo, ex.
   `logo: 'assets/img/loja-fulano.png'`. Enquanto for `null`, aparece
   "logo em breve" num slot tracejado
-- **Comidas**: nome dos parceiros
 
 ## Logo
 
