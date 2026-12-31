@@ -1,0 +1,9 @@
+@if (mostradas().length) {
+  <span class="badge-strip">
+    @for (b of mostradas(); track $index) {
+      <!-- shortcut: no celular o title não abre; se o nome da badge precisar
+           aparecer no toque, vira popover e deixa de ser uma tira só. -->
+      <img class="badge-mini" [src]="url(b.image)" [alt]="b.name" [title]="b.name" />
+    }
+  </span>
+}

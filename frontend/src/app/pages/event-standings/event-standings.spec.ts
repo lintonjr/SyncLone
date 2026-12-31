@@ -362,4 +362,37 @@ describe('EventStandingsComponent · formatos de time', () => {
       expect(pedidos).toEqual(['p9']);
     });
   });
+
+  it('mostra até três badges ao lado do nome, as mais recentes', async () => {
+    // A tira é adorno do nome, mas é o único lugar onde a conquista aparece na
+    // classificação — se o template deixar de desenhá-la, nada mais acusa.
+    const fixture = montar({
+      players: [
+        umJogador({
+          id: 'p1',
+          display_name: 'Ana',
+          badges: [
+            { name: 'Campeão 2025', image: '/uploads/badges/a.png' },
+            { name: 'Campeão 2024', image: '/uploads/badges/b.png' },
+            { name: 'Campeão 2023', image: '/uploads/badges/c.png' },
+            { name: 'Campeão 2022', image: '/uploads/badges/d.png' },
+          ],
+        }),
+        umJogador({ id: 'p2', display_name: 'Bruno' }),
+      ],
+    });
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+
+    const tiras = html.querySelectorAll('.badge-mini');
+    expect(tiras.length).toBe(3);
+    expect(tiras[0].getAttribute('title')).toBe('Campeão 2025');
+    expect(tiras[0].getAttribute('alt')).toBe('Campeão 2025');
+    // A quarta não entra, e quem não tem badge não ganha tira nenhuma.
+    expect(html.textContent).not.toContain('Campeão 2022');
+    const linhaDoBruno = [...html.querySelectorAll('tbody tr')].find((tr) =>
+      tr.textContent?.includes('Bruno'),
+    );
+    expect(linhaDoBruno?.querySelector('.badge-mini')).toBeFalsy();
+  });
 });

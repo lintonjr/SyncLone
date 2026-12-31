@@ -291,9 +291,17 @@ chk "so quem criou entrega -> 403" "$(code -X POST $API/badges/$BID/award -H "Au
 chk "so quem criou apaga -> 403" "$(code -X DELETE $API/badges/$BID -H "Authorization: Bearer $OT2")" "403"
 chk "apagar badge ja entregue -> 409" "$(code -X DELETE $API/badges/$BID -H "Authorization: Bearer $OT")" "409"
 chk "a badge aparece no perfil" "$(body $API/users/$BPID/profile | jqp 'len(d["badges"])')" "1"
+# A mesma badge na tabela do evento e nas mesas: a classificacao e os pareamentos
+# leem o elenco de $API/events/<id>, nao o perfil de cada um.
+EBG=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Badge $S" -F "game=Magic" -F "date=2026-10-01T19:00:00Z" | jqp 'd["id"]')
+body -X POST $API/events/$EBG/join -H "Authorization: Bearer $BPT" >/dev/null
+chk "a badge acompanha o jogador no evento" "$(body $API/events/$EBG | jqp '[len(p["badges"]) for p in d["players"]]')" "[1]"
+body -X POST $API/events/$EBG/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"display_name":"Convidado Badge"}' >/dev/null
+chk "convidado sem conta vem com lista vazia" "$(body $API/events/$EBG | jqp 'sorted(len(p["badges"]) for p in d["players"])')" "[0, 1]"
 UB=$(body $API/users/me/badges -H "Authorization: Bearer $BPT" | jqp 'd[0]["id"]')
 chk "o jogador esconde" "$(body -X PUT $API/users/me/badges/$UB -H "Authorization: Bearer $BPT" -H 'Content-Type: application/json' -d '{"visible":false}' | jqp 'd["visible"]')" "0"
 chk "sumiu para o visitante" "$(body $API/users/$BPID/profile | jqp 'len(d["badges"])')" "0"
+chk "e some tambem da tabela do evento" "$(body $API/events/$EBG | jqp '[len(p["badges"]) for p in d["players"]]')" "[0, 0]"
 chk "o titular continua vendo, marcada" "$(body $API/users/$BPID/profile -H "Authorization: Bearer $BPT" | jqp '[b["visible"] for b in d["badges"]]')" "[0]"
 chk "quem entregou nao muda a visibilidade alheia -> 404" "$(code -X PUT $API/users/me/badges/$UB -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"visible":true}')" "404"
 chk "revogar -> 200" "$(code -X DELETE $API/badges/$BID/award/$BPID -H "Authorization: Bearer $OT")" "200"

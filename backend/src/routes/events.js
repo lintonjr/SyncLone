@@ -481,6 +481,30 @@ router.get('/:id', asyncHandler(async (req, res) => {
     [req.params.id]
   );
 
+  // As badges que cada jogador escolheu mostrar, para a classificação e as mesas
+  // identificarem o campeão ao lado do nome.
+  //
+  // Uma consulta para o evento inteiro, não uma por jogador. Só as visíveis: o
+  // `visible` é do titular, e uma tela nova não é desculpa para mostrar o que
+  // alguém escondeu de propósito. Convidado sem conta simplesmente não tem badge.
+  const badges = await db.query(
+    `SELECT ub.user_id, b.name, b.image
+     FROM user_badges ub
+     JOIN badges b ON b.id = ub.badge_id
+     WHERE ub.visible = 1 AND ub.user_id IN (
+       SELECT user_id FROM event_players WHERE event_id = ? AND user_id IS NOT NULL
+     )
+     ORDER BY ub.awarded_at DESC`,
+    [req.params.id]
+  );
+  const badgesPorUsuario = new Map();
+  for (const b of badges) {
+    const lista = badgesPorUsuario.get(b.user_id) ?? [];
+    lista.push({ name: b.name, image: b.image });
+    badgesPorUsuario.set(b.user_id, lista);
+  }
+  for (const p of players) p.badges = badgesPorUsuario.get(p.user_id) ?? [];
+
   const rounds = await db.query(
     'SELECT * FROM rounds WHERE event_id = ? ORDER BY round_number',
     [req.params.id]

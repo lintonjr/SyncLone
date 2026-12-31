@@ -171,4 +171,29 @@ describe('EventMyRoundComponent', () => {
     expect(botoes).toContain('I Lost');
     expect(botoes).toContain('Report Draw');
   });
+
+  it('mostra a badge ao lado do nome, inclusive no duelo', async () => {
+    // Aqui a tira vive DENTRO do rótulo do nome: o bloco do duelo é uma coluna
+    // centrada, e fora do rótulo ela cairia numa linha abaixo do nome.
+    const fixture = montar(
+      {
+        pod_size: 2,
+        players: [
+          umJogador({
+            id: 'p1',
+            display_name: 'Ana',
+            badges: [{ name: 'Campeão 2025', image: '/uploads/badges/a.png' }],
+          }),
+          umJogador({ id: 'p2', display_name: 'Bruno' }),
+        ],
+      },
+      { round: umaRodada(), pairing: umaMesa({ p1_name: 'Ana', p2_name: 'Bruno' }), myPlayer: eu },
+    );
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+
+    const tira = html.querySelector('.player-label .badge-mini');
+    expect(tira?.getAttribute('title')).toBe('Campeão 2025');
+    expect(html.querySelectorAll('.badge-mini').length).toBe(1);
+  });
 });

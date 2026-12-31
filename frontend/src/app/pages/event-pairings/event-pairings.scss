@@ -245,6 +245,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  /* A linha ganhou a tira de badges e deixou de caber em uma só: sem quebrar,
+     o selo de resultado saía pela borda do card, que esconde o que transborda. */
+  flex-wrap: wrap;
+  row-gap: 4px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--border);
   font-size: 13px;

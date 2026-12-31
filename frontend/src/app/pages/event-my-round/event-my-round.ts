@@ -2,7 +2,8 @@ import { Component, computed, input, output, inject } from '@angular/core';
 import { I18nService } from '../../i18n/i18n';
 import { CommonModule } from '@angular/common';
 import { TournamentEvent, Player, Pairing, Round } from '../../services/event';
-import { podPlayers, podPlayerResult, roundLabel } from '../event-detail/pod-view';
+import { podPlayers, podPlayerResult, roundLabel, badgesDasMesas } from '../event-detail/pod-view';
+import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
 import { EMPATES, VITORIAS, OpcaoDePlacar, placarPorAssento } from '../../lib/placar';
 
 /** O que o jogador logado tem pela frente na rodada corrente. */
@@ -29,7 +30,7 @@ export interface RoundTimer {
  */
 @Component({
   selector: 'app-event-my-round',
-  imports: [CommonModule],
+  imports: [CommonModule, BadgeStripComponent],
   templateUrl: './event-my-round.html',
   styleUrl: './event-my-round.scss',
 })
@@ -59,6 +60,10 @@ export class EventMyRoundComponent {
 
   /** Placar por games só existe em mesa de dois. */
   ehDuelo = computed(() => !this.isPodMode() && !!this.mr()?.pairing.player2_id);
+
+  /** As badges de cada jogador, pelo id da inscrição que a mesa carrega. */
+  private badgesDoElenco = computed(() => badgesDasMesas(this.ev()?.players));
+  badgesOf = (playerId?: string | null) => this.badgesDoElenco()(playerId);
 
   podPlayers = podPlayers;
   podPlayerResult = podPlayerResult;

@@ -7,12 +7,27 @@
  * métodos privados dele; separadas, precisam de um lugar comum, e este é o
  * lugar. Nada aqui depende de estado, de serviço ou de usuário logado.
  */
-import { Pairing, Round } from '../../services/event';
+import { Pairing, Player, Round } from '../../services/event';
+import { BadgeNaLinha } from '../../components/badge-strip/badge-strip';
 
 export interface PodSeat {
   id: string;
   name: string;
   slot: string;
+}
+
+/**
+ * Um `badgesOf(playerId)` para as três abas de mesa.
+ *
+ * A mesa só carrega o id da inscrição; as badges vêm na linha do jogador. O mapa
+ * se monta uma vez por elenco, e não uma varredura por assento desenhado — a aba
+ * de resultados desenha todas as mesas de todas as rodadas de uma vez.
+ */
+export function badgesDasMesas(
+  players: Player[] | undefined,
+): (playerId?: string | null) => BadgeNaLinha[] {
+  const mapa = new Map((players ?? []).map((p) => [p.id, p.badges ?? []]));
+  return (playerId) => (playerId && mapa.get(playerId)) || [];
 }
 
 /** Os assentos ocupados da mesa, na ordem em que se sentam. */

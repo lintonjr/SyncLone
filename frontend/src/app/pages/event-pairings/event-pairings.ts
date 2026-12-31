@@ -10,8 +10,10 @@ import {
   resultLabel,
   cartelAntesDaRodada,
   cartelLabel,
+  badgesDasMesas,
 } from '../event-detail/pod-view';
 import { RoundTimer } from '../event-my-round/event-my-round';
+import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
 
 /** A rodada corrente e as suas mesas. */
 export interface CurrentRound {
@@ -28,7 +30,7 @@ export interface CurrentRound {
  */
 @Component({
   selector: 'app-event-pairings',
-  imports: [CommonModule],
+  imports: [CommonModule, BadgeStripComponent],
   templateUrl: './event-pairings.html',
   styleUrl: './event-pairings.scss',
 })
@@ -67,6 +69,10 @@ export class EventPairingsComponent {
   clanOf(playerId: string | undefined | null): string {
     return playerId ? (this.clanNameByPlayer().get(playerId) ?? '') : '';
   }
+
+  /** As badges de cada jogador, pelo id da inscrição que a mesa carrega. */
+  private badgesDoElenco = computed(() => badgesDasMesas(this.ev()?.players));
+  badgesOf = (playerId?: string | null) => this.badgesDoElenco()(playerId);
 
   clanIndex(playerId: string | undefined | null): number {
     const clans = this.ev()?.clans ?? [];

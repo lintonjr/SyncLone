@@ -152,7 +152,9 @@
                   } @else {
                     <span class="pod-seat">{{ $index + 1 }}</span>
                   }
-                  <span class="pod-name">{{ player.name }}</span>
+                  <span class="pod-name"
+                    >{{ player.name }}<app-badge-strip [badges]="badgesOf(player.id)"
+                  /></span>
                   <span class="cartel" [title]="i18n.t('pairings.recordHelp')">{{
                     cartel(player.id)
                   }}</span>
@@ -215,6 +217,7 @@
                 <td class="col-table table-num">{{ p.table_number }}</td>
                 <td class="player-col">
                   {{ p.p1_name }}
+                  <app-badge-strip [badges]="badgesOf(p.player1_id)" />
                   <span class="cartel" [title]="i18n.t('pairings.recordHelp')">{{
                     cartel(p.player1_id)
                   }}</span>
@@ -233,6 +236,7 @@
                 <td class="player-col">
                   {{ p.p2_name || i18n.t('common.bye') }}
                   @if (p.player2_id) {
+                    <app-badge-strip [badges]="badgesOf(p.player2_id)" />
                     <span class="cartel" [title]="i18n.t('pairings.recordHelp')">{{
                       cartel(p.player2_id)
                     }}</span>

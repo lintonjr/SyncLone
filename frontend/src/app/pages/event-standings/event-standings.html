@@ -211,6 +211,7 @@
                     </button>
                   }
                 }
+                <app-badge-strip [badges]="player.badges ?? []" />
                 @if (isTeamFormat()) {
                   <span class="clan-tag">{{ clanOf(player.id) }}</span>
                 }

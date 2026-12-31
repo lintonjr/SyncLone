@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { BadgeNaLinha } from '../components/badge-strip/badge-strip';
 
 export type EventSignal = 'update' | 'deleted';
 
@@ -129,6 +130,9 @@ export interface Player {
   omw: number | null;
   gwp: number | null;
   ogw: number | null;
+  // As badges que o jogador escolheu mostrar, da mais recente para a mais antiga.
+  // Vazio em convidado sem conta.
+  badges?: BadgeNaLinha[];
 }
 
 export interface Round {

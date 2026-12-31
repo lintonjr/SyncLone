@@ -8,7 +8,9 @@ import {
   gameScoreLabel,
   roundLabel,
   resultLabel,
+  badgesDasMesas,
 } from '../event-detail/pod-view';
+import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
 
 /** Uma rodada com as suas mesas, como o histórico as exibe. */
 export type RoundWithPairings = Round & { pairings: Pairing[] };
@@ -22,7 +24,7 @@ export type RoundWithPairings = Round & { pairings: Pairing[] };
  */
 @Component({
   selector: 'app-event-results',
-  imports: [CommonModule],
+  imports: [CommonModule, BadgeStripComponent],
   templateUrl: './event-results.html',
   styleUrl: './event-results.scss',
 })
@@ -46,6 +48,10 @@ export class EventResultsComponent {
       (this.ev()?.pod_size ?? 2) >= 3 ||
       ['clafronto', 'partner'].includes(this.ev()?.tournament_format ?? ''),
   );
+
+  /** As badges de cada jogador, pelo id da inscrição que a mesa carrega. */
+  private badgesDoElenco = computed(() => badgesDasMesas(this.ev()?.players));
+  badgesOf = (playerId?: string | null) => this.badgesDoElenco()(playerId);
 
   podPlayers = podPlayers;
   podPlayerResult = podPlayerResult;

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { EventPairingsComponent } from './event-pairings';
-import { umEvento, umaMesa, umaRodada } from '../../testing/fixtures';
+import { umEvento, umJogador, umaMesa, umaRodada } from '../../testing/fixtures';
 import { I18nService } from '../../i18n/i18n';
 import { podPlayerResult } from '../event-detail/pod-view';
 import { Pairing } from '../../services/event';
@@ -324,5 +324,31 @@ describe('EventPairingsComponent — cartel', () => {
 
     // Bruno venceu o Diego na R2, mas o resultado está pendente de aprovação.
     expect(fixture.componentInstance.cartel('bruno')).toBe('0-1-0');
+  });
+
+  it('leva a badge do jogador para a mesa, pelo id da inscrição', async () => {
+    // A mesa só carrega o id; a badge vem na linha do jogador. É esse encontro
+    // que quebra em silêncio se o mapa deixar de existir.
+    const fixture = montar(
+      {
+        players: [
+          umJogador({
+            id: 'p1',
+            display_name: 'Ana',
+            badges: [{ name: 'Campeão 2025', image: '/uploads/badges/a.png' }],
+          }),
+          umJogador({ id: 'p2', display_name: 'Bruno' }),
+        ],
+      },
+      [umaMesa({ player1_id: 'p1', player2_id: 'p2', p1_name: 'Ana', p2_name: 'Bruno' })],
+    );
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+
+    const tiras = html.querySelectorAll('.badge-mini');
+    expect(tiras.length).toBe(1);
+    expect(tiras[0].getAttribute('title')).toBe('Campeão 2025');
+    expect(fixture.componentInstance.badgesOf('p2')).toEqual([]);
+    expect(fixture.componentInstance.badgesOf(null)).toEqual([]);
   });
 });

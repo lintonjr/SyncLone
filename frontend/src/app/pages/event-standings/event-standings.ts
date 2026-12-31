@@ -4,6 +4,7 @@ import { DialogService } from '../../services/dialog';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TournamentEvent, Player, ClanStanding, EventPlayerHistory } from '../../services/event';
+import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
 
 /**
  * A aba de classificação — a tabela de clãs, a tabela individual, a fila de
@@ -17,7 +18,7 @@ import { TournamentEvent, Player, ClanStanding, EventPlayerHistory } from '../..
  */
 @Component({
   selector: 'app-event-standings',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, BadgeStripComponent],
   templateUrl: './event-standings.html',
   styleUrl: './event-standings.scss',
 })
