@@ -83,6 +83,9 @@
           (input)="date.set($any($event.target).value)"
           (change)="date.set($any($event.target).value)"
         />
+        @if (dataPorExtenso(); as extenso) {
+          <span class="field-hint data-extenso">{{ extenso }}</span>
+        }
       </div>
       <div class="form-field">
         <label>{{ i18n.t('form.time') }}</label>
@@ -319,7 +322,7 @@
          manhã não precisa abrir o evento depois só para isto. -->
     <div class="form-group">
       <label class="form-label">{{ i18n.t('judge.title') }}</label>
-      <p class="form-hint">{{ i18n.t('judge.hint') }}</p>
+      <span class="field-hint">{{ i18n.t('judge.hint') }}</span>
       @if (juizes().length) {
         <ul class="juiz-escala">
           @for (j of juizes(); track j.id) {

@@ -144,3 +144,16 @@
   line-height: 1;
   padding: 0 2px;
 }
+
+/* A data por extenso é confirmação, não dica: o campo nativo pode estar
+   mostrando mm/dd, e é esta linha que diz qual dia foi escolhido de verdade. */
+.data-extenso {
+  color: var(--text);
+  font-weight: 500;
+
+  /* Só a inicial: `capitalize` subiria cada palavra e escreveria
+     "Sexta-Feira, 15 De Janeiro De 2027", que não é português. */
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}

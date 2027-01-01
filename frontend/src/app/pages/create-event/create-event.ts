@@ -46,6 +46,32 @@ export class CreateEventComponent implements OnInit {
   fuso = signal(FUSO_PADRAO);
   fusos = fusosSugeridos();
   rotuloFuso = (f: string) => rotuloDoFuso(f, this.i18n.lang());
+
+  /**
+   * A data escolhida, escrita por extenso.
+   *
+   * O campo de data nativo segue o idioma do **navegador**, não o do app: num
+   * PC de loja com Windows em inglês ele mostra `mm/dd/yyyy`, e quem digita
+   * 01/02 pensando "1º de fevereiro" agenda o torneio para 2 de janeiro sem
+   * perceber. O dia da semana e o mês por nome não deixam isso passar.
+   *
+   * Sai do mesmo `paraInstante` que monta o que vai ser gravado, e não de um
+   * `new Date(texto)`: este último lê "2027-01-15" como meia-noite em UTC e, a
+   * oeste de Greenwich, mostraria o dia anterior.
+   */
+  dataPorExtenso = computed(() => {
+    const dia = this.date();
+    if (!dia) return '';
+    const instante = paraInstante(dia, this.time() || '00:00', this.fuso());
+    if (Number.isNaN(instante.getTime())) return '';
+    return new Intl.DateTimeFormat(this.i18n.lang(), {
+      timeZone: this.fuso(),
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(instante);
+  });
   game = signal('');
   format = signal('');
   pairingMethod = signal('swiss');
