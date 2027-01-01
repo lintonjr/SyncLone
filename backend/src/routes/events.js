@@ -890,6 +890,13 @@ router.delete('/:id', auth, asyncHandler(async (req, res) => {
     if (!respondePeloEvento(await papelDoUsuarioNoEvento(tx, evento, req.user.id))) {
       throw new HttpError(403, 'Only the event creator or the league owner can delete this event', 'api.eventDeleteOwnerOnly');
     }
+    // A ordem aqui é a das chaves estrangeiras, de dentro para fora. Cada linha
+    // abaixo existe porque, sem ela, apagar um evento estoura no banco e o
+    // organizador fica com um torneio que não sai da lista.
+    //
+    // A arbitragem sai primeiro: a penalidade aponta para a mesa, a rodada e a
+    // inscrição, que vêm logo em seguida.
+    await tx.run('DELETE FROM penalties WHERE event_id = ?', [req.params.id]);
     await tx.run('DELETE FROM pairings WHERE event_id = ?', [req.params.id]);
     await tx.run('DELETE FROM rounds WHERE event_id = ?', [req.params.id]);
     await tx.run('DELETE FROM event_players WHERE event_id = ?', [req.params.id]);
@@ -897,6 +904,12 @@ router.delete('/:id', auth, asyncHandler(async (req, res) => {
     // (que eles referenciam). Sem esta linha, apagar um Clã Fronto estourava na
     // chave estrangeira e o evento ficava sem poder ser removido.
     await tx.run('DELETE FROM event_clans WHERE event_id = ?', [req.params.id]);
+    // O histórico do elenco aponta para o evento e não cai em cascata. Sem esta
+    // linha, **qualquer** evento em que alguém tenha se inscrito deixava de poder
+    // ser apagado — e o erro chegava na tela como "algo deu errado do nosso lado".
+    // O histórico não sobrevive ao evento: ele conta o que aconteceu num torneio
+    // que deixou de existir.
+    await tx.run('DELETE FROM event_player_history WHERE event_id = ?', [req.params.id]);
     await tx.run('DELETE FROM events WHERE id = ?', [req.params.id]);
     return evento.thumbnail;
   });

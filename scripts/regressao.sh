@@ -1135,6 +1135,21 @@ chk "o juiz aprova o que o jogador reportou" "$(body -X POST $API/events/$EJ2/pa
 chk "e a aprovacao fica assinada pelo juiz" "$(body $API/events/$EJ2/judging -H "Authorization: Bearer $OT" | jqp '[(t["result_by_name"], t["result_by_role"]) for t in d["tables"] if t["pairing_id"]=="'"$MESA2"'"]')" "[('Juiz Reg', 'juiz')]"
 chk "jogador comum nao aprova -> 403" "$(code -X POST $API/events/$EJ2/pairings/$MESA2/approve -H "Authorization: Bearer $NT")" "403"
 
+# Apagar um evento de verdade: com elenco, historico de inscricao, mesas,
+# rodadas e arbitragem. A suite so apagava evento vazio, e por isso nunca viu
+# que qualquer torneio com jogador dava 500 na chave estrangeira do historico.
+EDEL=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Apagar $S" -F "game=Pokémon" -F "date=2026-10-01T19:00:00Z" | jqp 'd["id"]')
+body -X POST $API/events/$EDEL/judges -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"user_id\":\"$JID\"}" >/dev/null
+for n in D1 D2; do body -X POST $API/events/$EDEL/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"display_name\":\"$n\"}" >/dev/null; done
+body -X POST $API/events/$EDEL/rounds -H "Authorization: Bearer $OT" >/dev/null
+MDEL=$(body $API/events/$EDEL | jqp 'd["pairings"][0]["id"]')
+PDEL=$(body $API/events/$EDEL | jqp 'd["pairings"][0]["player1_id"]')
+body -X POST $API/events/$EDEL/penalties -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d "{\"event_player_id\":\"$PDEL\",\"tipo\":\"Warning\",\"descricao\":\"Para o evento nao sair limpo\",\"pairing_id\":\"$MDEL\"}" >/dev/null
+chk "apagar evento com elenco, historico e arbitragem -> 200" "$(code -X DELETE $API/events/$EDEL -H "Authorization: Bearer $OT")" "200"
+chk "e ele some de verdade -> 404" "$(code $API/events/$EDEL)" "404"
+chk "o historico do elenco sai junto" "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT COUNT(*) FROM event_player_history WHERE event_id='$EDEL';" 2>/dev/null | tr -d '\r')" "0"
+chk "a penalidade sai junto" "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT COUNT(*) FROM penalties WHERE event_id='$EDEL';" 2>/dev/null | tr -d '\r')" "0"
+
 chk "o juiz sai da escala sozinho -> 200" "$(code -X DELETE $API/events/$EJ/judges/$JID -H "Authorization: Bearer $JT")" "200"
 chk "fora da escala, nao arbitra mais -> 403" "$(code -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":5}')" "403"
 chk "a mesa que ele cuidava ficou sem juiz" "$(body $API/events/$EJ | jqp 'd["pairings"][0]["judge_name"]')" "None"
