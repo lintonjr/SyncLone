@@ -1,0 +1,78 @@
+<button
+  type="button"
+  class="df-campo"
+  [class.vazio]="!valor()"
+  [class.aberto]="aberto()"
+  (click)="abrirOuFechar()"
+  [attr.aria-expanded]="aberto()"
+  aria-haspopup="dialog"
+>
+  <span class="df-texto">{{ rotulo() || placeholder() || i18n.t('dateField.choose') }}</span>
+  <svg
+    class="df-icone"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+  >
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  </svg>
+</button>
+
+@if (aberto()) {
+  <div class="df-painel" role="dialog" [attr.aria-label]="i18n.t('dateField.choose')">
+    <div class="df-cabecalho">
+      <button
+        type="button"
+        class="df-seta"
+        (click)="mudarMes(-1)"
+        [attr.aria-label]="i18n.t('dateField.prevMonth')"
+      >
+        ‹
+      </button>
+      <span class="df-mes">{{ tituloDoMes() }}</span>
+      <button
+        type="button"
+        class="df-seta"
+        (click)="mudarMes(1)"
+        [attr.aria-label]="i18n.t('dateField.nextMonth')"
+      >
+        ›
+      </button>
+    </div>
+
+    <div class="df-semana" aria-hidden="true">
+      @for (d of diasDaSemana(); track $index) {
+        <span>{{ d }}</span>
+      }
+    </div>
+
+    <div class="df-grade">
+      @for (d of grade(); track d.valor) {
+        <button
+          type="button"
+          class="df-dia"
+          [class.fora]="!d.doMes"
+          [class.hoje]="d.hoje"
+          [class.escolhido]="d.valor === valor()"
+          [attr.aria-pressed]="d.valor === valor()"
+          (click)="escolher(d)"
+        >
+          {{ d.dia }}
+        </button>
+      }
+    </div>
+
+    <div class="df-rodape">
+      <button type="button" class="df-acao" (click)="limpar()">
+        {{ i18n.t('dateField.clear') }}
+      </button>
+      <button type="button" class="df-acao destaque" (click)="irParaHoje()">
+        {{ i18n.t('dateField.today') }}
+      </button>
+    </div>
+  </div>
+}

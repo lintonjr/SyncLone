@@ -14,12 +14,14 @@ import {
   rotuloDoFuso,
 } from '../../lib/fuso';
 import { UserSearchComponent } from '../../components/user-search/user-search';
+import { DateFieldComponent } from '../../components/date-field/date-field';
+import { TimeFieldComponent } from '../../components/time-field/time-field';
 import { ArbitragemService, JuizCandidato } from '../../services/arbitragem';
 import { forkJoin, of } from 'rxjs';
 
 @Component({
   selector: 'app-create-event',
-  imports: [CommonModule, UserSearchComponent],
+  imports: [CommonModule, UserSearchComponent, DateFieldComponent, TimeFieldComponent],
   templateUrl: './create-event.html',
   styleUrl: './create-event.scss',
 })

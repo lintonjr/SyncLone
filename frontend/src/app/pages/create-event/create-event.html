@@ -77,24 +77,14 @@
     <div class="row-3">
       <div class="form-field">
         <label>{{ i18n.t('form.date') }}</label>
-        <input
-          type="date"
-          [value]="date()"
-          (input)="date.set($any($event.target).value)"
-          (change)="date.set($any($event.target).value)"
-        />
+        <app-date-field [valor]="date()" (escolhido)="date.set($event)" />
         @if (dataPorExtenso(); as extenso) {
           <span class="field-hint data-extenso">{{ extenso }}</span>
         }
       </div>
       <div class="form-field">
         <label>{{ i18n.t('form.time') }}</label>
-        <input
-          type="time"
-          [value]="time()"
-          (input)="time.set($any($event.target).value)"
-          (change)="time.set($any($event.target).value)"
-        />
+        <app-time-field [valor]="time()" (escolhido)="time.set($event)" />
       </div>
       <div class="form-field">
         <label>{{ i18n.t('form.timezone') }}</label>

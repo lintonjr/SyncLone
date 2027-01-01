@@ -1,0 +1,50 @@
+<div class="tf-caixa" [class.aberto]="aberto()">
+  <input
+    type="text"
+    class="tf-input"
+    inputmode="numeric"
+    maxlength="5"
+    placeholder="--:--"
+    [value]="valor()"
+    (input)="digitou($any($event.target).value)"
+    (focus)="aberto.set(true)"
+    [attr.aria-label]="i18n.t('timeField.label')"
+  />
+  <button
+    type="button"
+    class="tf-botao"
+    (click)="abrirOuFechar()"
+    [attr.aria-label]="i18n.t('timeField.list')"
+    [attr.aria-expanded]="aberto()"
+  >
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  </button>
+</div>
+
+@if (aberto()) {
+  <ul class="tf-lista" role="listbox" [attr.aria-label]="i18n.t('timeField.list')">
+    @for (h of horarios; track h) {
+      <li>
+        <button
+          type="button"
+          class="tf-opcao"
+          [class.escolhido]="h === valor()"
+          [attr.aria-selected]="h === valor()"
+          (click)="escolher(h)"
+        >
+          {{ h }}
+        </button>
+      </li>
+    }
+  </ul>
+}

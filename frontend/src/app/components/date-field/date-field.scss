@@ -1,0 +1,174 @@
+:host {
+  position: relative;
+  display: block;
+}
+
+/* O campo imita o input da casa porque é o que ele substitui: mesma altura,
+   mesma borda, mesmo fundo. O que muda é que ele abre o nosso calendário. */
+.df-campo {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s;
+
+  &:hover,
+  &.aberto {
+    border-color: var(--accent);
+  }
+  &.vazio .df-texto {
+    color: var(--text-muted);
+  }
+}
+
+.df-icone {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.df-painel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 268px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+}
+
+.df-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.df-mes {
+  font-size: 14px;
+  font-weight: 600;
+
+  /* Só a inicial: `capitalize` escreveria "Janeiro De 2027". */
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.df-seta {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+.df-semana,
+.df-grade {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.df-semana {
+  margin-bottom: 4px;
+
+  span {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+}
+
+.df-dia {
+  aspect-ratio: 1;
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface2);
+  }
+  /* Dia de outro mês continua clicável — quem quer 1º de fevereiro olhando
+     janeiro não deveria ter que navegar —, só mais apagado. */
+  &.fora {
+    color: var(--text-muted);
+    opacity: 0.55;
+  }
+  &.hoje {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  &.escolhido {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+.df-rodape {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.df-acao {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+
+  &:hover {
+    color: var(--text);
+    background: var(--surface2);
+  }
+  &.destaque {
+    color: var(--accent);
+  }
+}
+
+/* No celular o calendário ocupa a largura do campo e os dias crescem: o alvo
+   é o dedo, não o ponteiro. */
+@media (max-width: 480px) {
+  .df-painel {
+    left: 0;
+    right: 0;
+    min-width: 0;
+  }
+  .df-dia {
+    min-height: 40px;
+  }
+}
