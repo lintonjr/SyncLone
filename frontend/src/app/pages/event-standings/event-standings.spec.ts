@@ -395,4 +395,47 @@ describe('EventStandingsComponent · formatos de time', () => {
     );
     expect(linhaDoBruno?.querySelector('.badge-mini')).toBeFalsy();
   });
+
+  it('vincular convidado abre a busca na linha, e não pede e-mail decorado', async () => {
+    // Antes era um prompt pedindo o e-mail exato: no balcão, isso é perguntar
+    // "me diz teu e-mail" e digitar sem errar.
+    const fixture = montar({
+      players: [umJogador({ id: 'p1', display_name: 'Convidado', user_id: null })],
+    });
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+    const c = fixture.componentInstance;
+
+    expect(html.querySelector('app-user-search')).toBeFalsy();
+
+    html.querySelector<HTMLButtonElement>('.link-guest-btn')!.click();
+    fixture.detectChanges();
+    expect(html.querySelector('app-user-search')).toBeTruthy();
+
+    const pedidos: unknown[] = [];
+    c.linkGuest.subscribe((p) => pedidos.push(p));
+    c.escolherConta(c.sortedStandings()[0], { id: 'u77' });
+
+    expect(pedidos).toEqual([{ player: c.sortedStandings()[0], user_id: 'u77' }]);
+    // E o painel fecha: a linha volta a ser a linha do jogador.
+    fixture.detectChanges();
+    expect(html.querySelector('app-user-search')).toBeFalsy();
+  });
+
+  it('o mesmo clique fecha o painel', async () => {
+    const fixture = montar({
+      players: [umJogador({ id: 'p1', display_name: 'Convidado', user_id: null })],
+    });
+    await fixture.whenStable();
+    const botao = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.link-guest-btn',
+    )!;
+
+    botao.click();
+    fixture.detectChanges();
+    botao.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.vinculando()).toBeNull();
+  });
 });

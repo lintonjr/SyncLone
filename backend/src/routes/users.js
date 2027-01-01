@@ -201,18 +201,41 @@ const limiteBuscaJuiz = limitador({
   mensagem: 'Too many searches. Please wait a few minutes and try again.',
 });
 
-router.get('/juizes', auth, requireOrganizer, limiteBuscaJuiz, asyncHandler(async (req, res) => {
-  const busca = (req.query.q ?? '').trim();
-  if (busca.length < 2) return res.json([]);
+/**
+ * A consulta em si. `somenteJuizes` é a única diferença entre as duas rotas: a
+ * de escalar arbitragem só enxerga quem tem credencial, a de vincular convidado
+ * enxerga qualquer conta ativa.
+ */
+function buscarContas(q, { somenteJuizes }) {
+  const busca = (q ?? '').trim();
+  if (busca.length < 2) return [];
   const alvo = `%${busca}%`;
-  res.json(
-    await db.query(
-      `SELECT id, display_name, email FROM users
-       WHERE juiz = 1 AND status = 'ativa' AND (display_name LIKE ? OR email LIKE ?)
-       ORDER BY display_name LIMIT 8`,
-      [alvo, alvo]
-    )
+  return db.query(
+    `SELECT id, display_name, email FROM users
+     WHERE status = 'ativa'${somenteJuizes ? ' AND juiz = 1' : ''}
+       AND (display_name LIKE ? OR email LIKE ?)
+     ORDER BY display_name LIMIT 8`,
+    [alvo, alvo]
   );
+}
+
+router.get('/juizes', auth, requireOrganizer, limiteBuscaJuiz, asyncHandler(async (req, res) => {
+  res.json(await buscarContas(req.query.q, { somenteJuizes: true }));
+}));
+
+/**
+ * Procurar uma conta para vincular a um convidado.
+ *
+ * Mesmas cercas da busca de juiz — só organizador pergunta, duas letras no
+ * mínimo, oito resultados e limitador por IP —, mas sem o filtro de credencial:
+ * o cliente que acabou de criar a conta no balcão precisa ser encontrável, e
+ * ele não é juiz de nada.
+ *
+ * O e-mail acompanha porque é ele que desempata dois "João Silva", e porque
+ * vincular a inscrição à pessoa errada mistura o histórico de duas pessoas.
+ */
+router.get('/busca', auth, requireOrganizer, limiteBuscaJuiz, asyncHandler(async (req, res) => {
+  res.json(await buscarContas(req.query.q, { somenteJuizes: false }));
 }));
 
 /**

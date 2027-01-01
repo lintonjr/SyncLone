@@ -248,9 +248,14 @@ export class EventService {
     });
   }
 
-  /** Organizador aponta de que conta é a inscrição de um convidado. */
-  linkGuest(eventId: string, playerId: string, email: string) {
-    return this.http.put(`${this.API}/${eventId}/players/${playerId}/link`, { email });
+  /**
+   * Organizador aponta de que conta é a inscrição de um convidado.
+   *
+   * Por id quando veio da busca — que é o caminho da tela — e por e-mail quando
+   * alguém manda direto pela API, que continua valendo.
+   */
+  linkGuest(eventId: string, playerId: string, alvo: { user_id: string } | { email: string }) {
+    return this.http.put(`${this.API}/${eventId}/players/${playerId}/link`, alvo);
   }
 
   createEvent(formData: FormData) {

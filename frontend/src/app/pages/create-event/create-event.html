@@ -337,7 +337,7 @@
           }
         </ul>
       }
-      <app-judge-search [jaEscalados]="escalados()" (escolhido)="adicionarJuiz($event)" />
+      <app-user-search [jaEscalados]="escalados()" (escolhido)="adicionarJuiz($event)" />
     </div>
 
     <button class="btn btn-primary" (click)="submit()" [disabled]="loading()">

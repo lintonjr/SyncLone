@@ -58,9 +58,19 @@ export class ArbitragemService {
   private http = inject(HttpClient);
   private API = environment.apiUrl;
 
-  /** Procura por nome ou e-mail. O servidor exige 2 letras e devolve no máximo 8. */
+  /** Procura juiz por nome ou e-mail. O servidor exige 2 letras e devolve no máximo 8. */
   buscar(q: string) {
     return this.http.get<JuizCandidato[]>(`${this.API}/users/juizes`, { params: { q } });
+  }
+
+  /**
+   * Procura qualquer conta ativa — é a busca de quem vincula um convidado.
+   *
+   * Mora aqui, ao lado da busca de juiz, porque é a mesma rota com outro
+   * recorte; separar em outro serviço duplicaria o tipo e o caminho.
+   */
+  buscarContas(q: string) {
+    return this.http.get<JuizCandidato[]>(`${this.API}/users/busca`, { params: { q } });
   }
 
   escalar(eventId: string, userId: string) {

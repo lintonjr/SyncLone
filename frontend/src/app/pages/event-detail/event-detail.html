@@ -304,7 +304,7 @@
           <p class="jb-vazio">{{ i18n.t('judge.none') }}</p>
         }
 
-        <app-judge-search [jaEscalados]="escalados()" (escolhido)="escalarJuiz($event.id)" />
+        <app-user-search [jaEscalados]="escalados()" (escolhido)="escalarJuiz($event.id)" />
       </section>
     }
 
@@ -344,7 +344,7 @@
           (restore)="restorePlayer($event)"
           (removeClanReq)="removeClan($event.id, $event.nome)"
           (editDeck)="openDeckEdit($event)"
-          (linkGuest)="vincularConvidado($event.player.id, $event.email)"
+          (linkGuest)="vincularConvidado($event.player.id, $event.user_id)"
         />
       }
 

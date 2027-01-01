@@ -204,8 +204,10 @@
                   @if (isOwner() && !player.user_id) {
                     <button
                       class="link-guest-btn"
-                      (click)="pedirVinculo(player)"
+                      [class.aberto]="vinculando() === player.id"
+                      (click)="abrirVinculo(player)"
                       [title]="i18n.t('standings.linkGuest')"
+                      [attr.aria-expanded]="vinculando() === player.id"
                     >
                       ⚯
                     </button>
@@ -214,6 +216,20 @@
                 <app-badge-strip [badges]="player.badges ?? []" />
                 @if (isTeamFormat()) {
                   <span class="clan-tag">{{ clanOf(player.id) }}</span>
+                }
+                @if (vinculando() === player.id) {
+                  <!-- Na própria linha, e não num diálogo: quem vincula está
+                       olhando para o nome do convidado enquanto procura a conta. -->
+                  <div class="vinculo-painel">
+                    <span class="vp-titulo">{{
+                      i18n.t('standings.linkPrompt', { nome: player.display_name })
+                    }}</span>
+                    <app-user-search
+                      [fonte]="buscarContas"
+                      [rotulo]="i18n.t('standings.linkSearch')"
+                      (escolhido)="escolherConta(player, $event)"
+                    />
+                  </div>
                 }
                 @if (entrouDepois(player); as faltando) {
                   <span

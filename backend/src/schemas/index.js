@@ -140,9 +140,17 @@ const schemas = {
     profile_public: boolish,
   }),
 
-  linkPlayer: z.object({
-    email: z.email().max(255),
-  }),
+  // Vincular por id (o que a busca da tela manda) ou por e-mail exato (como era
+  // antes, e como a API pública continua aceitando). Um dos dois, nunca nenhum.
+  linkPlayer: z
+    .object({
+      user_id: z.string().trim().min(1).max(36).optional(),
+      email: z.email().max(255).optional(),
+    })
+    .refine((v) => !!v.user_id || !!v.email, {
+      message: 'Informe user_id ou email',
+      path: ['user_id'],
+    }),
 
   updatePlayer: z.object({
     deck_name: z.string().max(100).optional(),

@@ -5,6 +5,8 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TournamentEvent, Player, ClanStanding, EventPlayerHistory } from '../../services/event';
 import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
+import { UserSearchComponent } from '../../components/user-search/user-search';
+import { ArbitragemService } from '../../services/arbitragem';
 
 /**
  * A aba de classificação — a tabela de clãs, a tabela individual, a fila de
@@ -18,13 +20,14 @@ import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
  */
 @Component({
   selector: 'app-event-standings',
-  imports: [CommonModule, RouterLink, BadgeStripComponent],
+  imports: [CommonModule, RouterLink, BadgeStripComponent, UserSearchComponent],
   templateUrl: './event-standings.html',
   styleUrl: './event-standings.scss',
 })
 export class EventStandingsComponent {
   i18n = inject(I18nService);
   private dialog = inject(DialogService);
+  private arbSvc = inject(ArbitragemService);
   ev = input.required<TournamentEvent>();
   isOwner = input(false);
   actionLoading = input(false);
@@ -40,7 +43,7 @@ export class EventStandingsComponent {
   removeClanReq = output<{ id: string; nome: string }>();
   editDeck = output<Player>();
   /** O organizador aponta de que conta é a inscrição de um convidado. */
-  linkGuest = output<{ player: Player; email: string }>();
+  linkGuest = output<{ player: Player; user_id: string }>();
   /** Trazer de volta quem saiu. Só o organizador: o jogador nunca reentra sozinho. */
   restore = output<string>();
 
@@ -156,17 +159,24 @@ export class EventStandingsComponent {
   /**
    * Metade do histórico do sistema está em convidados sem conta, e nada além do
    * nome os identifica — por isso quem vincula é o organizador, que sabe quem é
-   * quem, e por isso é um prompt e não uma busca automática.
+   * quem na mesa.
+   *
+   * Era um prompt pedindo o e-mail exato: quem está no balcão tinha que
+   * perguntar "me diz teu e-mail" e digitar sem errar. Agora é a mesma busca da
+   * arbitragem, aberta na própria linha do jogador.
    */
-  async pedirVinculo(player: Player) {
-    const email = await this.dialog.prompt({
-      titulo: this.i18n.t('dialog.linkGuest', { nome: player.display_name }),
-      mensagem: this.i18n.t('standings.linkPrompt', { nome: player.display_name }),
-      placeholder: 'jogador@exemplo.com',
-      tipo: 'email',
-      confirmar: this.i18n.t('dialog.link'),
-    });
-    if (email) this.linkGuest.emit({ player, email });
+  vinculando = signal<string | null>(null);
+
+  abrirVinculo(player: Player) {
+    this.vinculando.set(this.vinculando() === player.id ? null : player.id);
+  }
+
+  /** A busca que o campo usa: contas ativas, não só juízes. */
+  buscarContas = (q: string) => this.arbSvc.buscarContas(q);
+
+  escolherConta(player: Player, conta: { id: string }) {
+    this.vinculando.set(null);
+    this.linkGuest.emit({ player, user_id: conta.id });
   }
 
   openDeckEdit(player: Player) {

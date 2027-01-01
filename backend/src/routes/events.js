@@ -1214,8 +1214,15 @@ router.put('/:id/players/:playerId/link', auth, validate(schemas.linkPlayer), as
       throw new HttpError(409, 'Esta inscrição já pertence a uma conta', 'api.playerAlreadyLinked');
     }
 
-    const user = await tx.get('SELECT id, display_name FROM users WHERE email = ?', [req.body.email]);
-    if (!user) throw new HttpError(404, 'User not found with that email', 'api.userNotFound');
+    // Por id quando veio da busca da tela, por e-mail quando veio da API. O
+    // `status` entra na conta: vincular a inscrição a uma conta desativada
+    // devolveria o torneio a quem já não entra no sistema.
+    const user = req.body.user_id
+      ? await tx.get('SELECT id, display_name, status FROM users WHERE id = ?', [req.body.user_id])
+      : await tx.get('SELECT id, display_name, status FROM users WHERE email = ?', [req.body.email]);
+    if (!user || !contaAtiva(user.status)) {
+      throw new HttpError(404, 'User not found with that email', 'api.userNotFound');
+    }
 
     // A chave única do banco também barra isto, mas um 409 explicando é melhor
     // que um erro de driver traduzido.

@@ -949,7 +949,8 @@ export const PT_BR: Record<string, string> = {
   'standings.restoreHelp': 'Trazer o jogador de volta ao torneio',
   'standings.linkDone': 'Participação vinculada à conta.',
   'standings.linkGuest': 'Vincular a uma conta',
-  'standings.linkPrompt': 'E-mail da conta de {nome}:',
+  'standings.linkSearch': 'Nome ou e-mail do jogador',
+  'standings.linkPrompt': 'De qual conta é {nome}?',
   'standings.noClans':
     'Nenhum clã inscrito ainda. São necessários pelo menos 4 clãs de 4 jogadores.',
   'standings.pendingTitle': 'Aguardando aprovação ({n})',

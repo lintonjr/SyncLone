@@ -1,12 +1,12 @@
 <div class="judge-search">
   <input
     type="search"
-    id="judge-search-input"
+    [id]="campoId"
     class="js-input"
-    [placeholder]="i18n.t('judge.search')"
+    [placeholder]="rotulo() || i18n.t('judge.search')"
     [value]="termo()"
     (input)="aoDigitar($any($event.target).value)"
-    [attr.aria-label]="i18n.t('judge.search')"
+    [attr.aria-label]="rotulo() || i18n.t('judge.search')"
   />
 
   @if (mostrarLista()) {

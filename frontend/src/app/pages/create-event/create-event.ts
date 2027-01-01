@@ -13,13 +13,13 @@ import {
   paraPartes,
   rotuloDoFuso,
 } from '../../lib/fuso';
-import { JudgeSearchComponent } from '../../components/judge-search/judge-search';
+import { UserSearchComponent } from '../../components/user-search/user-search';
 import { ArbitragemService, JuizCandidato } from '../../services/arbitragem';
 import { forkJoin, of } from 'rxjs';
 
 @Component({
   selector: 'app-create-event',
-  imports: [CommonModule, JudgeSearchComponent],
+  imports: [CommonModule, UserSearchComponent],
   templateUrl: './create-event.html',
   styleUrl: './create-event.scss',
 })

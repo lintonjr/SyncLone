@@ -212,9 +212,21 @@ for n in Umbra Vega Wren; do body -X POST $API/events/$E6/players -H "Authorizat
 body -X POST $API/events/$E6/rounds -H "Authorization: Bearer $OT" >/dev/null; fecha $E6
 UMBRA=$(body $API/events/$E6 | jqp '[p["id"] for p in d["players"] if p["display_name"]=="Umbra"][0]')
 chk "convidado não tem conta" "$(body $API/events/$E6 | jqp '[p["user_id"] for p in d["players"] if p["id"]=="'"$UMBRA"'"][0] is None')" "True"
+chk "a busca de contas acha por nome" "$(body "$API/users/busca?q=Jogador%20Reg" -H "Authorization: Bearer $OT" | jqp 'len([u for u in d if u["email"]=="'"$PJ"'"])')" "1"
+chk "e acha por e-mail tambem" "$(body "$API/users/busca?q=$PJ" -H "Authorization: Bearer $OT" | jqp 'len(d)')" "1"
+chk "uma letra nao varre a base" "$(body "$API/users/busca?q=J" -H "Authorization: Bearer $OT" | jqp 'len(d)')" "0"
+chk "jogador comum nao busca contas -> 403" "$(code "$API/users/busca?q=Jogador" -H "Authorization: Bearer $PT")" "403"
 chk "vincular convidado a uma conta -> 200" "$(code -X PUT $API/events/$E6/players/$UMBRA/link -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"email\":\"$PJ\"}")" "200"
 chk "vincular de novo -> 409" "$(code -X PUT $API/events/$E6/players/$UMBRA/link -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"email\":\"$PJ\"}")" "409"
 VEGA=$(body $API/events/$E6 | jqp '[p["id"] for p in d["players"] if p["display_name"]=="Vega"][0]')
+# O caminho da tela: a busca devolve o id, e o vinculo vai por id.
+PJID=$(body "$API/users/busca?q=$PJ" -H "Authorization: Bearer $OT" | jqp 'd[0]["id"]')
+WREN=$(body $API/events/$E6 | jqp '[p["id"] for p in d["players"] if p["display_name"]=="Wren"][0]')
+OUTRO="outrovinc$S@t.local"; reg "Outro Vinculo" "$OUTRO"
+OUTROID=$(body "$API/users/busca?q=Outro%20Vinculo" -H "Authorization: Bearer $OT" | jqp 'd[0]["id"]')
+chk "vincular por user_id -> 200" "$(code -X PUT $API/events/$E6/players/$WREN/link -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"user_id\":\"$OUTROID\"}")" "200"
+chk "sem id e sem e-mail -> 400" "$(code -X PUT $API/events/$E6/players/$VEGA/link -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{}')" "400"
+chk "id que nao existe -> 404" "$(body -X PUT $API/events/$E6/players/$VEGA/link -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"user_id":"00000000-0000-0000-0000-000000000000"}' | jqp 'd["code"]')" "api.userNotFound"
 chk "mesma conta duas vezes no evento -> 409" "$(code -X PUT $API/events/$E6/players/$VEGA/link -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"email\":\"$PJ\"}")" "409"
 chk "quem não organiza não vincula -> 403" "$(code -X PUT $API/events/$E6/players/$VEGA/link -H "Authorization: Bearer $PT" -H 'Content-Type: application/json' -d "{\"email\":\"$PJ\"}")" "403"
 UID_P=$(body $API/events/$E6 | jqp '[p["user_id"] for p in d["players"] if p["id"]=="'"$UMBRA"'"][0]')

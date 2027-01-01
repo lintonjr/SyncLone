@@ -22,9 +22,17 @@
   --danger: #ef4444;
   --success: #22c55e;
   --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+
+  /* O tema do app mandando nos controles que o navegador desenha por conta:
+     o ícone do calendário e do relógio, o calendário que abre ao clicar, as
+     barras de rolagem. Sem isto o ícone sai preto sobre o campo escuro e o
+     calendário abre branco no meio da tela escura — é a única parte do campo
+     de data que o CSS normal não alcança. */
+  color-scheme: dark;
 }
 
 .light-theme {
+  color-scheme: light;
   --bg: #f1f1f7;
   --surface: #ffffff;
   --surface2: #ebebf5;
@@ -193,6 +201,22 @@ a {
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+  }
+
+  /* O ícone do calendário/relógio é do navegador, mas o alvo de clique é nosso:
+     sem isto ele não avisa que é clicável e fica apertado na borda do campo. */
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.65;
+    padding: 4px;
+    margin-right: -2px;
+    border-radius: 4px;
+
+    &:hover {
+      opacity: 1;
+      background: var(--surface);
     }
   }
 

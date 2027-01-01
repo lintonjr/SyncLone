@@ -27,7 +27,7 @@ import { EventResultsComponent } from '../event-results/event-results';
 import { DataEventoPipe } from '../../lib/data-evento.pipe';
 import { ArbitragemService, RegistroDeArbitragem } from '../../services/arbitragem';
 import { PedidoDePenalidade } from '../../components/judge-panel/judge-panel';
-import { JudgeSearchComponent } from '../../components/judge-search/judge-search';
+import { UserSearchComponent } from '../../components/user-search/user-search';
 
 @Component({
   selector: 'app-event-detail',
@@ -43,7 +43,7 @@ import { JudgeSearchComponent } from '../../components/judge-search/judge-search
     EventAddPlayerComponent,
     EventResultComponent,
     EventClanEnrollComponent,
-    JudgeSearchComponent,
+    UserSearchComponent,
   ],
   templateUrl: './event-detail.html',
   styleUrl: './event-detail.scss',
@@ -918,8 +918,8 @@ export class EventDetailComponent implements OnInit, OnDestroy {
    * eventos: a liga só agrega quem tem conta, e é só assim que ela aparece num
    * perfil.
    */
-  vincularConvidado(playerId: string, email: string) {
-    this.eventSvc.linkGuest(this.id(), playerId, email).subscribe({
+  vincularConvidado(playerId: string, userId: string) {
+    this.eventSvc.linkGuest(this.id(), playerId, { user_id: userId }).subscribe({
       next: () => this.load(),
       error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
     });
