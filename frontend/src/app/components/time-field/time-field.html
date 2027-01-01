@@ -5,7 +5,7 @@
     inputmode="numeric"
     maxlength="5"
     placeholder="--:--"
-    [value]="valor()"
+    [value]="texto()"
     (input)="digitou($any($event.target).value)"
     (focus)="aberto.set(true)"
     [attr.aria-label]="i18n.t('timeField.label')"

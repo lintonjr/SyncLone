@@ -1,4 +1,15 @@
-import { Component, inject, signal, input, OnInit, OnDestroy, computed } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  effect,
+  inject,
+  signal,
+  input,
+  viewChild,
+  OnInit,
+  OnDestroy,
+  computed,
+} from '@angular/core';
 import { I18nService, mensagemDeErro } from '../../i18n/i18n';
 import { DialogService } from '../../services/dialog';
 import { CommonModule } from '@angular/common';
@@ -402,6 +413,24 @@ export class EventDetailComponent implements OnInit, OnDestroy {
   private streamSub?: Subscription;
   private refreshTimer?: ReturnType<typeof setTimeout>;
 
+  constructor() {
+    // Mede a faixa quando ela aparece, quando a janela muda de tamanho e quando
+    // o evento carrega — que é quando uma aba a mais pode entrar ("Minha
+    // rodada"). `rAF` porque a medida precisa do desenho já feito.
+    effect((onCleanup) => {
+      const faixa = this.faixaDeAbas()?.nativeElement;
+      this.event(); // re-mede quando o evento (e o número de abas) muda
+      if (!faixa) return;
+
+      const medir = () =>
+        requestAnimationFrame(() => this.abasRolam.set(faixa.scrollWidth > faixa.clientWidth + 1));
+      medir();
+      const observador = new ResizeObserver(medir);
+      observador.observe(faixa);
+      onCleanup(() => observador.disconnect());
+    });
+  }
+
   ngOnInit() {
     this.load();
     this.streamSub = this.eventSvc.streamEvent(this.id()).subscribe((sinal) => {
@@ -483,6 +512,17 @@ export class EventDetailComponent implements OnInit, OnDestroy {
    * cada ação é conferida de novo no servidor, e o registro de penalidades nem
    * chega ao navegador de quem não pode lê-lo.
    */
+  /**
+   * A faixa de abas rola de verdade? É o que decide a sombra na borda direita.
+   *
+   * Medido, e não suposto: a sombra anterior era pintada sempre, com uma cor
+   * chapada que só funcionaria se atrás da faixa houvesse fundo liso — e o
+   * `body` tem um gradiente. Aparecia como um borrão no canto, inclusive com
+   * todas as abas visíveis.
+   */
+  private faixaDeAbas = viewChild<ElementRef<HTMLElement>>('faixaDeAbas');
+  abasRolam = signal(false);
+
   /** Ids já na escala: a busca os mostra marcados em vez de deixar escalar de novo. */
   escalados = computed(() => (this.event()?.judges ?? []).map((j) => j.user_id));
 

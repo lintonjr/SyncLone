@@ -1,7 +1,44 @@
-import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { I18nService } from '../../i18n/i18n';
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * O que foi digitado, já com os dois pontos no lugar.
+ *
+ * Trabalha sobre os dígitos, não sobre o texto: assim apagar funciona (de
+ * "14:2" sobra "14", e não "14:" que não se consegue apagar) e colar "1420"
+ * entra certo.
+ *
+ * Duas correções no caminho, que é o que separa uma máscara de um estorvo:
+ *
+ *  - hora impossível empurra o dígito para os minutos — quem digita 9 e 3
+ *    queria 09:3x, não as 93 horas;
+ *  - minuto acima de 59 não entra, em vez de virar uma hora que não existe.
+ */
+export function mascararHora(texto: string): string {
+  let digitos = (texto.match(/\d/g) ?? []).join('').slice(0, 5);
+  if (!digitos) return '';
+
+  if (digitos.length >= 2 && Number(digitos.slice(0, 2)) > 23) {
+    digitos = `0${digitos}`.slice(0, 4);
+  }
+  if (digitos.length <= 2) return digitos;
+
+  const hora = digitos.slice(0, 2);
+  let minutos = digitos.slice(2, 4);
+  if (minutos.length === 2 && Number(minutos) > 59) minutos = minutos.slice(0, 1);
+  return `${hora}:${minutos}`;
+}
 
 /**
  * O campo de hora do ManaSync.
@@ -33,6 +70,14 @@ export class TimeFieldComponent {
 
   aberto = signal(false);
 
+  /**
+   * O que está escrito no campo enquanto se digita.
+   *
+   * É separado do `valor` porque "14:" é um estado legítimo de digitação e não
+   * é uma hora: o formulário só recebe quando estiver completa.
+   */
+  texto = signal('');
+
   /** Das 8h às 23h30, de meia em meia hora: a janela em que loja abre. */
   readonly horarios = Array.from({ length: 32 }, (_, i) => {
     const minutos = 8 * 60 + i * 30;
@@ -41,6 +86,15 @@ export class TimeFieldComponent {
 
   /** O horário da lista que está escolhido, se for um deles. */
   naLista = computed(() => this.horarios.includes(this.valor()));
+
+  constructor() {
+    // A escolha que vem de fora (a lista, ou o formulário carregando um evento)
+    // aparece no campo; o que se digita não é sobrescrito por isso.
+    effect(() => {
+      const v = this.valor();
+      if (v !== mascararHora(this.texto())) this.texto.set(v);
+    });
+  }
 
   abrirOuFechar() {
     this.aberto.update((a) => !a);
@@ -55,25 +109,28 @@ export class TimeFieldComponent {
   }
 
   escolher(hora: string) {
+    this.texto.set(hora);
     this.escolhido.emit(hora);
     this.fechar();
   }
 
   /**
-   * O que a pessoa digitou, aceito só quando é hora de verdade.
+   * O que a pessoa digitou, com a máscara aplicada na hora.
    *
    * Digitar é o caminho rápido de quem já sabe a hora; a lista é para quem está
-   * escolhendo. Texto incompleto não vira valor: o formulário só recebe `HH:MM`.
+   * escolhendo. O formulário só recebe `HH:MM` completo — "14:" fica no campo,
+   * não vira valor.
    */
-  digitou(texto: string) {
-    const limpo = texto.trim();
-    if (/^\d{1,2}:\d{2}$/.test(limpo)) {
-      const [h, m] = limpo.split(':').map(Number);
-      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
-        this.escolhido.emit(`${doisDigitos(h)}:${doisDigitos(m)}`);
-        return;
-      }
+  digitou(entrada: string) {
+    const mascarado = mascararHora(entrada);
+    this.texto.set(mascarado);
+
+    if (/^\d{2}:\d{2}$/.test(mascarado)) {
+      const [h, m] = mascarado.split(':').map(Number);
+      this.escolhido.emit(`${doisDigitos(h)}:${doisDigitos(m)}`);
+      return;
     }
-    if (limpo === '') this.escolhido.emit('');
+    // Campo apagado: a hora deixa de existir, em vez de ficar a anterior.
+    if (mascarado === '' && this.valor()) this.escolhido.emit('');
   }
 }

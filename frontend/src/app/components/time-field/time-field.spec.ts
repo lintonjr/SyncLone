@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TimeFieldComponent } from './time-field';
+import { TimeFieldComponent, mascararHora } from './time-field';
 import { I18nService } from '../../i18n/i18n';
 
 function montar(valor = '') {
@@ -19,26 +19,47 @@ describe('TimeFieldComponent', () => {
     expect(c.horarios.length).toBe(32);
   });
 
-  it('aceita o que foi digitado quando é hora de verdade', async () => {
-    const c = montar().componentInstance;
-    const horas: string[] = [];
-    c.escolhido.subscribe((h) => horas.push(h));
-
-    c.digitou('9:05'); // completa o zero
-    c.digitou('19:30');
-    expect(horas).toEqual(['09:05', '19:30']);
+  it('põe os dois pontos enquanto se digita', () => {
+    // É o caso do print: digitar 1420 tem que virar 14:20.
+    expect(mascararHora('1')).toBe('1');
+    expect(mascararHora('14')).toBe('14');
+    expect(mascararHora('142')).toBe('14:2');
+    expect(mascararHora('1420')).toBe('14:20');
+    expect(mascararHora('')).toBe('');
   });
 
-  it('não deixa passar hora que não existe nem texto pela metade', async () => {
+  it('hora impossível empurra o dígito para os minutos', () => {
+    // Quem digita 9 e depois 3 queria 09:3x, não as 93 horas.
+    expect(mascararHora('93')).toBe('09:3');
+    expect(mascararHora('930')).toBe('09:30');
+    expect(mascararHora('2359')).toBe('23:59');
+  });
+
+  it('minuto acima de 59 não entra', () => {
+    expect(mascararHora('1299')).toBe('12:9');
+    expect(mascararHora('1260')).toBe('12:6');
+  });
+
+  it('aceita texto já pontuado e ignora o que não é dígito', () => {
+    expect(mascararHora('19:30')).toBe('19:30');
+    expect(mascararHora('19h30')).toBe('19:30');
+    expect(mascararHora('abc')).toBe('');
+  });
+
+  it('só manda para o formulário quando a hora está completa', async () => {
     const c = montar().componentInstance;
     const horas: string[] = [];
     c.escolhido.subscribe((h) => horas.push(h));
 
-    c.digitou('25:00');
-    c.digitou('12:99');
     c.digitou('1');
-    c.digitou('abc');
+    c.digitou('14');
+    c.digitou('142');
     expect(horas).toEqual([]);
+
+    c.digitou('1420');
+    expect(horas).toEqual(['14:20']);
+    // E o campo mostra a máscara, não o que foi teclado.
+    expect(c.texto()).toBe('14:20');
   });
 
   it('apagar o campo limpa a hora', async () => {
@@ -48,6 +69,11 @@ describe('TimeFieldComponent', () => {
 
     c.digitou('');
     expect(horas).toEqual(['']);
+  });
+
+  it('apagar para trás funciona: de 14:2 sobra 14, não 14:', () => {
+    // Máscara que remonta o que se acabou de apagar é máscara que prende.
+    expect(mascararHora('14:')).toBe('14');
   });
 
   it('escolher na lista fecha a lista', async () => {

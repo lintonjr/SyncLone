@@ -168,13 +168,20 @@
   -webkit-overflow-scrolling: touch;
 
   /* Rolar sem aviso é o mesmo que esconder: quem não arrastar nunca vê a
-     última aba. As duas camadas abaixo são o truque clássico de sombra de
-     rolagem — a de baixo fica presa na borda, a de cima anda junto com o
-     conteúdo (`local`) e cobre a primeira quando não há mais nada à direita.
-     Ou seja: a sombra aparece só enquanto há aba escondida. */
-  background:
-    linear-gradient(to left, var(--bg), transparent) right / 28px 100% no-repeat local,
-    linear-gradient(to left, rgba(0, 0, 0, 0.32), transparent) right / 28px 100% no-repeat scroll;
+     última aba — daí a sombra na borda direita.
+     
+     Ela era desenhada pelo truque de duas camadas, em que a de cima cobre a
+     sombra com `var(--bg)` quando não há mais nada à direita. O truque exige
+     que atrás da faixa exista aquela cor lisa, e não existe: o `body` tem um
+     gradiente decorativo por cima dela. Cor chapada sobre gradiente vira um
+     borrão visível no canto — e aparecia até quando não havia aba escondida.
+     
+     Agora quem diz se há o que rolar é a medida, não a pintura: a classe
+     `rolavel` é posta pelo componente quando o conteúdo passa da caixa. */
+  &.rolavel {
+    background: linear-gradient(to left, rgba(0, 0, 0, 0.32), transparent) right / 28px 100%
+      no-repeat scroll;
+  }
 
   &::-webkit-scrollbar {
     display: none;

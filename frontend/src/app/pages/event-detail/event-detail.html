@@ -309,7 +309,7 @@
     }
 
     <!-- Tabs -->
-    <div class="tabs">
+    <div class="tabs" [class.rolavel]="abasRolam()" #faixaDeAbas>
       <button class="tab-btn" [class.active]="tab() === 'standings'" (click)="tab.set('standings')">
         {{ i18n.t('event.tabStandings', { n: sortedStandings().length }) }}
       </button>
