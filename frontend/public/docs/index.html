@@ -239,8 +239,8 @@
       <b>está implementado e em produção</b>; o que ainda não existe aparece só na seção 15.
     </p>
     <div class="meta">
-      <span>Versão <b>2.6</b></span>
-      <span>Data <b>26/10/2026</b></span>
+      <span>Versão <b>2.9</b></span>
+      <span>Data <b>01/01/2027</b></span>
       <span>Produção <b>app.mercadiastore.online</b></span>
       <span>Região <b>us-east-2</b></span>
       <span>Status <b>em operação</b></span>
@@ -290,6 +290,10 @@
             <tr><td>2.2</td><td>2026-09-28</td><td>Extra em reais na proposta, além do percentual</td><td><code>valor_credito</code>/<code>valor_pix</code> passam a ser o valor a pagar, com o extra dentro</td></tr>
             <tr><td>2.3</td><td>2026-09-29</td><td>Ponto extra por torneio participado na pontuação da liga</td><td>Presença entra no ranking da liga, sem tocar na classificação de nenhum torneio</td></tr>
             <tr><td><b>2.4</b></td><td>2026-10-26</td><td><b>Pareamento suíço sem revanche</b> em duelo (FIDE C.04.1 e C.04.4.1); desempates conforme a Appendix C do MTR; placar por games com cinco placares, reportável pelo jogador</td><td><code>services/suicoDubov.js</code> e <code>lib/placar.js</code>: a rodada passa a ser um emparelhamento de custo mínimo, e o placar passa a <b>dizer</b> o resultado em vez de acompanhá-lo</td></tr><tr><td><b>2.5</b></td><td>2026-11-04</td><td><b>Quem sai leva os pontos que fez</b> na classificação da liga; <b>histórico da inscrição</b> com autor e hora; sair do evento passa a pedir confirmação; voltar à disputa e reabrir o torneio ganham botão</td><td><code>event_player_history</code>: sair por conta própria e ser tirado pelo organizador deixam de ser indistinguíveis. A pontuação de mesa de quem saiu passa a contar, alinhando a liga ao perfil do jogador, que já a somava</td></tr><tr><td><b>2.6</b></td><td>2026-11-25</td><td><b>Buscar, filtrar e ordenar torneios</b> nas duas telas que os listam: busca por nome de torneio, liga, jogo e <b>jogador</b>; filtro por liga; ordem por data; e a lista como alternativa à vitrine de pôsteres</td><td><code>lib/listaEventos.js</code>: o recorte da lista deixa de ser escrito dentro de cada rota e passa a ser a mesma regra para a home e para "Meus eventos"</td></tr>
+            <tr><td>2.6.1</td><td>2026-12-18</td><td><b>Recuperação de senha por e-mail</b> com link de uso único, e a troca de senha derrubando as sessões antigas</td><td><code>password_resets</code> guarda o token em hash; o crachá emitido antes da troca deixa de valer, pelo mesmo caminho que já recusava conta desativada</td></tr>
+            <tr><td>2.7</td><td>2026-12-31</td><td><b>Badge do jogador ao lado do nome</b> na classificação, nas mesas, nos resultados e em Minha Rodada</td><td>A conquista sai do perfil e aparece onde o torneio acontece: <code>GET /events/:id</code> passa a levar as badges <b>visíveis</b> de cada inscrição, numa consulta só para o evento inteiro</td></tr>
+            <tr><td>2.8</td><td>2027-01-01</td><td><b>Papel de juiz</b>: credencial na conta, escala por torneio, assumir mesa, extensão de tempo anotada, penalidade com relato obrigatório e resultado assinado</td><td><code>users.juiz</code>, <code>event_judges</code>, <code>penalties</code> e a assinatura do lançamento em <code>pairings</code>. O registro de arbitragem fica <b>fora</b> da rota pública do evento, em <code>/judging</code></td></tr>
+            <tr><td>2.9</td><td>2027-01-01</td><td>Vínculo de convidado por <b>busca</b> de nome ou e-mail; calendário e relógio próprios no formulário; busca e filtro de mesas; rodadas colapsáveis nos resultados</td><td><code>/api/users/busca</code> nasce ao lado da busca de juízes, com as mesmas cercas. Os campos de data e hora deixam de ser os do navegador, que vinham no idioma do sistema operacional</td></tr>
           </tbody>
         </table>
       </div>
@@ -311,6 +315,9 @@
             <tr><td><b>Bônus de presença</b></td><td>Pontos que a liga dá por torneio em que o jogador se inscreveu, somados só na pontuação dela</td></tr>
             <tr><td><b>OS / Avaliação</b></td><td>A ordem de serviço de uma coleção recebida no balcão, do recebimento ao pagamento</td></tr>
             <tr><td><b>Avaliador</b></td><td><b>Permissão</b>, não papel: marca ao lado do papel que libera avaliar coleção. Quem avalia costuma ser quem organiza o torneio de sexta</td></tr>
+            <tr><td><b>Juiz</b></td><td><b>Credencial</b> na conta, como a de avaliador, mais a <b>escala</b> daquele torneio. Arbitra mesas e lança resultado, sem conduzir o torneio: não gera rodada nem mexe no elenco</td></tr>
+            <tr><td><b>Escala de arbitragem</b></td><td>Quem arbitra <b>este</b> evento (<code>event_judges</code>). É ela que abre as ações — a credencial sozinha não dá acesso a torneio nenhum</td></tr>
+            <tr><td><b>Penalidade</b></td><td>Advertência ou perda aplicada pelo juiz, sempre com relato escrito. A lista depende do jogo: Pokémon tem a escala de prêmios, os outros vão de advertência a desqualificação</td></tr>
             <tr><td><b>Proposta</b></td><td>Os valores oferecidos por uma coleção, congelados na linha da OS: bruto, percentuais, extra e os dois totais</td></tr>
             <tr><td><b>Extra</b></td><td>Acréscimo em reais na proposta, fora do percentual, igual nas duas formas de pagamento</td></tr>
             <tr><td><b>Token público</b></td><td>128 bits de sorteio que seguram a página da proposta sem login; quem não recebeu o link não acha a OS</td></tr>
@@ -382,7 +389,7 @@
           <tbody>
             <tr>
               <td><b>Contas e papéis</b></td>
-              <td>Cadastro, login, recuperação, três papéis hierárquicos, pedido de organizador com decisão e motivo, promoção e revogação; marca de avaliador; correção de nome e e-mail, senha temporária que não sobrevive ao primeiro acesso, desativar e anonimizar, com tudo na linha do tempo da conta</td>
+              <td>Cadastro, login, recuperação de senha por e-mail com link de uso único, três papéis hierárquicos, pedido de organizador com decisão e motivo, promoção e revogação; marca de avaliador; correção de nome e e-mail, senha temporária que não sobrevive ao primeiro acesso, desativar e anonimizar, com tudo na linha do tempo da conta</td>
               <td><code>routes/auth.js</code>, <code>routes/admin.js</code>, <code>lib/roles.js</code>, <code>lib/contas.js</code></td>
             </tr>
             <tr>
@@ -392,7 +399,7 @@
             </tr>
             <tr>
               <td><b>Inscrições</b></td>
-              <td>Auto-inscrição, inscrição pelo organizador, convidado sem conta, vínculo de convidado a conta, aprovação de entrada, deck colaborativo, desistência</td>
+              <td>Auto-inscrição, inscrição pelo organizador, convidado sem conta, vínculo de convidado a conta <b>por busca de nome ou e-mail</b>, aprovação de entrada, deck colaborativo, desistência</td>
               <td><code>routes/events.js</code></td>
             </tr>
             <tr>
@@ -407,8 +414,13 @@
             </tr>
             <tr>
               <td><b>Resultados</b></td>
-              <td>Lançamento pelo organizador e auto-relato pelo jogador com aprovação, <b>ambos pelos mesmos cinco placares</b> (2-0, 2-1, 1-0, 1-1, 0-0), correção, classificação com quatro desempates</td>
+              <td>Lançamento pelo organizador, pelo <b>juiz escalado</b> e auto-relato pelo jogador com aprovação, <b>todos pelos mesmos cinco placares</b> (2-0, 2-1, 1-0, 1-1, 0-0), correção, classificação com quatro desempates. Quem lançou, e em que papel, fica gravado na mesa</td>
               <td><code>services/standings.js</code>, <code>lib/placar.js</code></td>
+            </tr>
+            <tr>
+              <td><b>Arbitragem</b></td>
+              <td>Credencial de juiz na conta e escala por torneio, com busca por nome ou e-mail; assumir mesa, anotar extensão de tempo, aplicar penalidade com relato e revogá-la sem apagar; lançar e aprovar resultado com assinatura. O registro é fechado: o jogador não vê penalidade</td>
+              <td><code>routes/events.js</code>, <code>lib/penalidades.js</code>, <code>lib/equipeLiga.js</code></td>
             </tr>
             <tr>
               <td><b>Mata-mata</b></td>
@@ -422,7 +434,7 @@
             </tr>
             <tr>
               <td><b>Perfis e badges</b></td>
-              <td>Perfil público ou privado, histórico por jogo, formato e liga, títulos, decks, badges criadas, entregues, revogadas e escondidas</td>
+              <td>Perfil público ou privado, histórico por jogo, formato e liga, títulos, decks, badges criadas, entregues, revogadas e escondidas — e as três mais recentes <b>ao lado do nome</b> na classificação, nas mesas, nos resultados e em Minha Rodada</td>
               <td><code>routes/users.js</code>, <code>routes/badges.js</code></td>
             </tr>
             <tr>
@@ -442,7 +454,7 @@
             </tr>
             <tr>
               <td><b>Interface</b></td>
-              <td>Português e inglês, tema claro e escuro, layout de celular</td>
+              <td>Português e inglês, tema claro e escuro, layout de celular; calendário e seletor de hora próprios, com máscara de digitação; busca de jogador e filtro de mesas por resultado, com a escolha lembrada no navegador; rodadas colapsáveis nos resultados</td>
               <td><code>frontend/src/app/i18n</code>, <code>services/theme.ts</code></td>
             </tr>
           </tbody>
@@ -696,9 +708,12 @@
             <tr><td><code>events</code></td><td>Torneios</td><td>Apagar a liga só desvincula o evento, não o apaga</td></tr>
             <tr><td><code>event_players</code></td><td>Inscrições, inclusive convidados</td><td>Uma inscrição por conta em cada evento</td></tr><tr><td><code>event_player_history</code></td><td>Linha do tempo da inscrição: entrada, saída, remoção, restauração, aprovação e recusa, com autor e hora</td><td>Sem chave estrangeira para a inscrição, de propósito: a que nunca sentou à mesa é apagada, e é esse o caso que o registro precisa sobreviver para explicar — por isso o nome vai gravado junto</td></tr>
             <tr><td><code>event_clans</code></td><td>Clãs e duplas</td><td>Nome único dentro do evento</td></tr>
-            <tr><td><code>rounds</code> · <code>pairings</code></td><td>Rodadas e mesas</td><td>Mesa aponta para inscrições, não para contas</td></tr>
+            <tr><td><code>rounds</code> · <code>pairings</code></td><td>Rodadas e mesas; na mesa também o juiz que a assumiu, a extensão de tempo anotada e a assinatura de quem lançou o resultado</td><td>Mesa aponta para inscrições, não para contas. O papel de quem lançou é gravado no instante do lançamento, não derivado depois</td></tr>
             <tr><td><code>notifications</code></td><td>Avisos por código e parâmetros</td><td>Teto de 100 por pessoa, aparado na própria escrita</td></tr>
             <tr><td><code>badges</code> · <code>user_badges</code></td><td>Reconhecimentos e entregas</td><td>Nome único por criador; uma entrega por pessoa e badge</td></tr>
+            <tr><td><code>event_judges</code></td><td>Escala de arbitragem do torneio</td><td>Uma linha por pessoa e evento; apagar o evento apaga a escala. Sair da escala solta as mesas que a pessoa segurava e não apaga nada do que ela fez</td></tr>
+            <tr><td><code>penalties</code></td><td>Penalidade aplicada no salão: tipo, relato, juiz, rodada e mesa</td><td>Relato obrigatório; aponta para a <b>inscrição</b>, não para a conta, porque metade do campo são convidados. Errar não apaga: <code>revoked_at</code> revoga e a linha fica</td></tr>
+            <tr><td><code>password_resets</code></td><td>Pedidos de recuperação de senha</td><td>O token vai em <b>hash</b>, nunca em claro: ele vale uma senha. Uso único por <code>used_at</code>, e o prazo fica gravado na linha, para que link antigo continue inválido mesmo que o prazo mude</td></tr>
             <tr><td><code>organizer_requests</code></td><td>Fila de pedidos para organizar</td><td>Um pedido pendente por pessoa, por índice único</td></tr>
             <tr><td><code>user_history</code></td><td>Linha do tempo da conta: papel, nome, e-mail, senha, estado, visibilidade e marca de avaliador</td><td>Autor nulo quando a mudança não teve autor humano</td></tr>
             <tr><td><code>avaliacoes</code></td><td>A OS do balcão: contato, status, proposta congelada e token público</td><td>Código e token únicos; o contato é dado da OS, não de <code>users</code></td></tr>
@@ -748,11 +763,14 @@
           <tbody>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/auth/register</code></td><td>público</td><td>Cadastro</td></tr>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/auth/login</code></td><td>público</td><td>Login, com limite de tentativas</td></tr>
-            <tr><td><span class="metodo post">POST</span></td><td><code>/api/auth/forgot-password</code></td><td>público</td><td>Início de recuperação</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/auth/forgot-password</code></td><td>público</td><td>Início de recuperação: manda o link por e-mail e responde a mesma frase para conta que existe e para conta que não existe</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/auth/reset-password</code></td><td>público, com token</td><td>Redefinir a senha pelo link. Token de uso único, com prazo</td></tr>
             <tr><td><span class="metodo get">GET</span></td><td><code>/api/users/me</code></td><td>autenticado</td><td>Dados da conta</td></tr>
             <tr><td><span class="metodo put">PUT</span></td><td><code>/api/users/me/profile-visibility</code></td><td>autenticado</td><td>Perfil público ou privado</td></tr>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/users/me/organizer-request</code></td><td>jogador</td><td>Pedir para organizar</td></tr>
             <tr><td><span class="metodo get">GET</span></td><td><code>/api/users/:id/profile</code></td><td>público</td><td>Perfil e histórico</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/users/juizes</code></td><td>organizador</td><td>Procurar quem tem credencial de juiz, por nome ou e-mail</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/users/busca</code></td><td>organizador</td><td>Procurar qualquer conta ativa, para vincular um convidado. Mínimo de duas letras, oito resultados e limite por IP nas duas</td></tr>
           </tbody>
         </table>
       </div>
@@ -778,7 +796,14 @@
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/rounds/undo</code></td><td>organiza o evento</td><td>Desfazer a rodada</td></tr>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/rounds/swap</code></td><td>organiza o evento</td><td>Trocar jogadores de mesa</td></tr>
             <tr><td><span class="metodo put">PUT</span></td><td><code>/api/events/:id/pairings/:pid</code></td><td>organiza o evento ou joga a mesa</td><td>Lançar ou reportar resultado</td></tr>
-            <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/pairings/:pid/approve</code></td><td>organiza o evento</td><td>Aprovar resultado reportado</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/pairings/:pid/approve</code></td><td>organiza o evento ou juiz escalado</td><td>Aprovar resultado reportado</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/judges</code></td><td>organiza o evento</td><td>Escalar um juiz (só quem tem a credencial)</td></tr>
+            <tr><td><span class="metodo delete">DELETE</span></td><td><code>/api/events/:id/judges/:uid</code></td><td>organiza o evento, ou a própria pessoa</td><td>Tirar da escala, ou sair dela</td></tr>
+            <tr><td><span class="metodo get">GET</span></td><td><code>/api/events/:id/judging</code></td><td>juiz escalado ou organiza o evento</td><td>Registro de arbitragem: penalidades, relatos, extensões e assinaturas. Fora do evento público de propósito</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/pairings/:pid/judge</code></td><td>juiz escalado ou organiza o evento</td><td>Assumir a mesa (<code>DELETE</code> solta)</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/pairings/:pid/extra-time</code></td><td>juiz escalado ou organiza o evento</td><td>Anotar a extensão da mesa. Substitui o valor anterior; zero apaga</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/penalties</code></td><td>juiz escalado ou organiza o evento</td><td>Aplicar penalidade, com tipo válido para o jogo e relato obrigatório</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/penalties/:pid/revoke</code></td><td>juiz escalado ou organiza o evento</td><td>Revogar sem apagar a linha</td></tr>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/playoffs/start</code></td><td>organiza o evento</td><td>Iniciar o mata-mata</td></tr>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/events/:id/finish</code></td><td>organiza o evento</td><td>Encerrar o torneio</td></tr>
           </tbody>
@@ -798,6 +823,7 @@
             <tr><td><span class="metodo del">DELETE</span></td><td><code>/api/leagues/:id/organizers/:uid</code></td><td>dono, ou a própria pessoa</td><td>Remover do time, ou sair</td></tr>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/badges</code></td><td>organizador</td><td>Criar badge</td></tr>
             <tr><td><span class="metodo post">POST</span></td><td><code>/api/badges/:id/award</code></td><td>criador da badge</td><td>Entregar a um jogador</td></tr>
+            <tr><td><span class="metodo post">POST</span></td><td><code>/api/admin/users/:id/juiz</code></td><td>administrador</td><td>Ligar e desligar a credencial de juiz</td></tr>
             <tr><td><span class="metodo put">PUT</span></td><td><code>/api/users/me/badges/:id</code></td><td>autenticado</td><td>Mostrar ou esconder no perfil</td></tr>
             <tr><td><span class="metodo get">GET</span></td><td><code>/api/notifications</code></td><td>autenticado</td><td>Caixa de avisos</td></tr>
             <tr><td><span class="metodo get">GET</span></td><td><code>/api/admin/organizer-requests</code></td><td>administrador</td><td>Fila de pedidos</td></tr>
@@ -870,6 +896,35 @@
         Ele não gerencia, por padrão, eventos de terceiros: para isso, entra no time da liga.
       </p>
 
+      <h3>Arbitrar o torneio</h3>
+      <p>
+        Juiz também é <b>permissão, não papel</b>, e vem em duas camadas. A credencial na conta
+        (<code>users.juiz</code>), que só o administrador liga, faz a pessoa <b>aparecer na busca</b>
+        — e mais nada. Quem abre as ações é a <b>escala daquele evento</b>
+        (<code>event_judges</code>), e é ela que impede um juiz credenciado de enxergar o torneio da
+        loja do outro lado da cidade.
+      </p>
+      <div class="rolagem">
+        <table>
+          <thead><tr><th>Ação</th><th>Juiz escalado</th><th>Organiza o evento</th><th>Jogador</th></tr></thead>
+          <tbody>
+            <tr><td>Assumir mesa, anotar extensão, aplicar e revogar penalidade</td><td>sim</td><td>sim</td><td>não</td></tr>
+            <tr><td>Ver o registro de arbitragem (penalidades e relatos)</td><td>sim</td><td>sim</td><td>não, nem o penalizado</td></tr>
+            <tr><td>Lançar, corrigir e aprovar resultado</td><td>sim, assinado como juiz</td><td>sim</td><td>só o próprio, e fica pendente</td></tr>
+            <tr><td>Gerar rodada, trocar assentos, desfazer, mexer no elenco</td><td>não</td><td>sim</td><td>não</td></tr>
+            <tr><td>Escalar e tirar juiz</td><td>não (só sair)</td><td>sim</td><td>não</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="nota">
+        <b>Penalidade não trafega na rota pública</b>
+        <code>GET /events/:id</code> não pede login, então nada de penalidade pode sair por ali —
+        esconder na tela não esconderia na API. O registro mora em
+        <code>GET /events/:id/judging</code>, que confere a escala. O que fica visível para todos é
+        só o nome de quem cuida da mesa, que é o oposto de segredo: é o que evita a mão
+        levantada no salão.
+      </div>
+
       <h3>Avaliar coleção</h3>
       <p>
         Avaliador é <b>permissão, não papel</b>: uma marca ao lado do papel, porque quem avalia
@@ -916,6 +971,9 @@
             <tr><td>Tomada da conta de administrador</td><td>Promoção inicial só acontece se ainda não houver administrador; e-mail do domínio do site é recusado</td><td><code>lib/bootstrapAdmin.js</code> e validação de contexto</td></tr>
             <tr><td>Upload malicioso</td><td>Assinatura dos bytes conferida antes de gravar, extensão vinda do tipo detectado, entrega como anexo e política restritiva nas imagens</td><td><code>lib/uploads.js</code> e política de cabeçalhos</td></tr>
             <tr><td>Força bruta de senha</td><td>Limite por origem e conta, compartilhado entre tasks, com a chave guardada como hash</td><td><code>lib/rateLimitStore.js</code></td></tr>
+            <tr><td>Sessão antiga continuar valendo depois da troca de senha</td><td>O token traz o instante em que foi emitido; trocar a senha grava o instante da troca na conta, e o <code>middleware/auth.js</code> recusa crachá emitido antes dele — a conta desativada já era recusada pelo mesmo caminho</td><td><code>middleware/auth.js</code> e <code>lib/contas.js</code></td></tr>
+            <tr><td>Link de recuperação vazado num backup ou numa tela</td><td>O token é guardado em hash e só vale uma vez, com prazo na própria linha</td><td><code>password_resets</code> e <code>routes/auth.js</code></td></tr>
+            <tr><td>Penalidade e relato chegarem a quem não arbitra</td><td>O registro não trafega na rota pública do evento: vive atrás de <code>/judging</code>, que exige login e confere a escala</td><td><code>routes/events.js</code> e <code>lib/equipeLiga.js</code></td></tr>
             <tr><td>Segredo em texto no repositório ou no template</td><td>Tudo no Secrets Manager; o identificador da conta e o ARN do certificado ficam fora do git</td><td>CDK e teste de guarda no <code>cdk.json</code></td></tr>
             <tr><td>Container comprometido</td><td>Sem root, disco somente leitura, saída restrita, permissão só de gravar e apagar em <code>uploads/*</code></td><td>Definição da task</td></tr>
             <tr><td>Perda de dados por engano</td><td>Proteção contra exclusão no banco, bucket versionado, proteção de término na stack de dados</td><td>CDK</td></tr>
@@ -948,6 +1006,7 @@
             <tr><td>Conjunto de IPs vazio</td><td>A Lambda mantém o registro atual e registra o aviso, em vez de apagar o DNS</td><td>Próxima execução, a cada minuto</td></tr>
             <tr><td>Migration falha no meio</td><td>DDL no MySQL não é transacional: o que passou fica aplicado</td><td>Snapshot anterior à migração; o runner recusa reaplicar arquivo alterado</td></tr>
             <tr><td>Duas migrações ao mesmo tempo</td><td>Lock nomeado no banco impede a segunda</td><td>Espera configurável e falha explícita</td></tr>
+            <tr><td>Endereço de <code>/api</code> que não existe</td><td>Responde 404 em <b>JSON</b>, com código próprio, em vez da página HTML do Express</td><td>A tela passa a dizer "este recurso não existe neste servidor"; antes caía na frase genérica de erro do nosso lado, e mandava procurar defeito onde não havia</td></tr>
             <tr><td>Duas abas lançando a mesma mesa</td><td>A linha da mesa é travada durante a escrita</td><td>A segunda enxerga o estado já gravado</td></tr>
             <tr><td>Conexão SSE cai</td><td>O navegador reconecta sozinho; os avisos trafegam pelo cache entre tasks</td><td>Automática</td></tr>
             <tr><td>Desligamento durante um torneio</td><td>A task atende por mais 45 segundos, depois fecha streams e conexões com prazo</td><td>Automática, sem derrubar requisição em curso</td></tr>
@@ -1033,7 +1092,7 @@
         <li>Banco em uma única zona: manutenção ou falha da zona tira o banco do ar.</li>
         <li>Backup de um dia enquanto a conta estiver no plano gratuito; sete dias ao migrar para o plano pago.</li>
         <li>Cadastro não confirma e-mail, então o dono precisa criar a conta antes de divulgar o endereço.</li>
-        <li>Recuperação de senha ainda não envia mensagem: a rota existe e responde, sem entrega de e-mail. Perder a senha do único administrador significa ir ao banco na mão.</li>
+        <li>Cadastro ainda não confirma e-mail: a recuperação de senha já entrega mensagem por SES, mas nada prova que o endereço informado no cadastro é de quem o digitou.</li>
         <li>Nenhum teste cobre as rotas: as provas do backend exercitam as regras puras, sem banco e sem HTTP. Um defeito de contrato entre API e tela passa por elas — já passou uma vez, no nome de quem abriu a OS.</li>
         <li>O bônus de presença da liga é <b>retroativo</b> por construção: a pontuação é recalculada das mesas a cada carregamento, então ligá-lo conta os torneios já realizados na hora.</li>
         <li>A avaliação de coleção não tem relatório nem fechamento de período: a lista com contadores por status é o que existe para acompanhar o balcão.</li>
@@ -1042,10 +1101,15 @@
         <li>Em mesa de três ou quatro sobra uma folga medida contra o ótimo: cerca de 1% das rodadas no cenário mais realista de loja (16 jogadores, 5 rodadas). É o preço de manter o agrupamento por pontuação — o método que sorteia o campo inteiro chega a zero justamente porque abandona o pareamento por desempenho.</li>
         <li>No Partner com seis duplas em quatro rodadas, cada rodada atinge o mínimo possível, mas o cronograma inteiro não é ótimo: existe um round-robin parcial sem reencontro nenhum, e decidir uma rodada por vez pode se fechar num canto. São 1,8% das mesas.</li>
         <li>O número de rodadas não é declarado de antemão nem validado (C.04.1, artigo 1). A Appendix E do MTR dá a tabela — 5 rodadas e Top 8 para 17 a 32 jogadores —, e o sistema não sugere nem cobra.</li>
+      
+        <li>Penalidade <b>não</b> mexe no placar: Game Loss e Match Loss ficam registrados, e quem lança o resultado continua sendo gente. Aplicar automático exigiria decidir o que fazer com resultado já lançado, com desempate e com rodada encerrada.</li>
+        <li>O juiz arbitra e lança resultado, mas não conduz o torneio: não gera rodada, não troca assentos e não mexe no elenco.</li>
+        <li>Calendário e relógio próprios no formulário de evento: no celular o seletor do sistema operacional deixou de abrir. Os alvos de toque ficaram em 40px, mas quem cria evento pelo telefone nota a diferença.</li>
+        <li>A busca de contas para vincular convidado devolve nome e e-mail inteiros a qualquer organizador. Duas letras no mínimo, oito resultados e limite por IP seguram o volume, mas é superfície nova — se a base crescer para fora do círculo de lojas conhecidas, vale mascarar o e-mail.</li>
       </ul>
       <h3>Próximos passos, em ordem de valor</h3>
       <ol class="lista">
-        <li>Confirmação de e-mail e recuperação de senha de verdade — é o limite que hoje custa mais caro.</li>
+        <li>Confirmação de e-mail no cadastro — a recuperação de senha já está de pé; falta provar que o endereço é de quem o digitou.</li>
         <li>Teste de rota no backend, com banco de teste: a lacuna que deixou um defeito de contrato chegar à produção.</li>
         <li>Organizador participando como jogador no próprio torneio.</li>
         <li>Decklist estruturada, com busca de comandante e link para a lista.</li>
