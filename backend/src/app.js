@@ -69,6 +69,20 @@ app.use('/api/leagues', require('./routes/leagues'));
 app.use('/api/avaliacoes', require('./routes/avaliacoes'));
 app.use('/api/admin', require('./routes/admin'));
 
+/**
+ * Rota de /api que não existe responde JSON, não a página HTML do Express.
+ *
+ * Isto não é cosmético. A tela traduz o erro por `code`, e com `error` como
+ * reserva; um corpo em HTML não tem nenhum dos dois, e ela caía na frase
+ * genérica "algo deu errado do nosso lado" — que manda a pessoa procurar
+ * defeito no servidor quando o que houve foi um endereço inexistente (um
+ * backend desatualizado, um proxy apontando para o lugar errado, um caminho
+ * digitado errado). O 404 em JSON faz a tela dizer o que de fato aconteceu.
+ */
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: `No such endpoint: ${req.method} ${req.baseUrl}${req.path}`, code: 'api.endpointNotFound' });
+});
+
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;

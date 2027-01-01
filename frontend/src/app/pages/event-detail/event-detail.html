@@ -276,6 +276,38 @@
       </div>
     }
 
+    <!-- A escala de arbitragem: de quem organiza, acima das abas, porque é
+         decisão de montagem do torneio e não de uma aba específica. -->
+    @if (isOwner()) {
+      <section class="judges-box card">
+        <header class="jb-head">
+          <h3>{{ i18n.t('judge.title') }}</h3>
+          <span class="jb-hint">{{ i18n.t('judge.hint') }}</span>
+        </header>
+
+        @if (event()!.judges?.length) {
+          <ul class="jb-escala">
+            @for (j of event()!.judges; track j.user_id) {
+              <li class="jb-chip">
+                <span>{{ j.display_name }}</span>
+                <button
+                  class="jb-x"
+                  (click)="tirarDaEscala(j.user_id, j.display_name)"
+                  [title]="i18n.t('judge.remove')"
+                >
+                  ×
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="jb-vazio">{{ i18n.t('judge.none') }}</p>
+        }
+
+        <app-judge-search [jaEscalados]="escalados()" (escolhido)="escalarJuiz($event.id)" />
+      </section>
+    }
+
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab-btn" [class.active]="tab() === 'standings'" (click)="tab.set('standings')">
@@ -332,7 +364,58 @@
           (undo)="undoRound()"
           (openResult)="openResultModal($event)"
           (approve)="approveResult($event)"
+          [souJuiz]="souJuiz()"
+          [registro]="registro()"
+          [meuId]="auth.currentUser()?.id ?? null"
+          (assumirMesa)="assumirMesa($event)"
+          (soltarMesa)="soltarMesa($event)"
+          (tempoExtra)="lancarTempoExtra($event)"
+          (penalizar)="aplicarPenalidade($event)"
         />
+
+        <!-- O registro de arbitragem do torneio inteiro, abaixo das mesas.
+             Só é desenhado para quem arbitra, e só chega ao navegador de quem
+             pode lê-lo: a rota é fechada. -->
+        @if (souJuiz() && registro()) {
+          <section class="judging-log card">
+            <header class="jl-head">
+              <h3>{{ i18n.t('judge.penaltyList') }}</h3>
+              <span class="jl-hint">{{ i18n.t('judge.onlyJudges') }}</span>
+            </header>
+            @if (!registro()!.penalties.length) {
+              <p class="jl-vazio">{{ i18n.t('judge.penaltyNone') }}</p>
+            } @else {
+              <ul class="jl-lista">
+                @for (pen of registro()!.penalties; track pen.id) {
+                  <li class="jl-item" [class.revogada]="pen.revoked_at">
+                    <span class="jl-tipo">{{ pen.tipo }}</span>
+                    <span class="jl-jogador">{{ pen.player_name }}</span>
+                    @if (pen.round_number) {
+                      <span class="jl-rodada">{{
+                        i18n.t('judge.round', { n: pen.round_number })
+                      }}</span>
+                    }
+                    <span class="jl-nota">{{ pen.descricao }}</span>
+                    <span class="jl-juiz">{{
+                      i18n.t('judge.byJudge', { nome: pen.judge_name })
+                    }}</span>
+                    @if (pen.revoked_at) {
+                      <span class="jl-rev">{{
+                        pen.revoked_by_name
+                          ? i18n.t('judge.revokedBy', { nome: pen.revoked_by_name })
+                          : i18n.t('judge.revoked')
+                      }}</span>
+                    } @else {
+                      <button class="jl-btn" (click)="revogarPenalidade(pen.id)">
+                        {{ i18n.t('judge.penaltyRevoke') }}
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
       }
 
       <!-- RESULTS TAB -->

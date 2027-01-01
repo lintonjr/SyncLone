@@ -1,0 +1,40 @@
+<div class="judge-search">
+  <input
+    type="search"
+    id="judge-search-input"
+    class="js-input"
+    [placeholder]="i18n.t('judge.search')"
+    [value]="termo()"
+    (input)="aoDigitar($any($event.target).value)"
+    [attr.aria-label]="i18n.t('judge.search')"
+  />
+
+  @if (mostrarLista()) {
+    <ul class="js-list" role="listbox">
+      @if (buscando()) {
+        <li class="js-msg">{{ i18n.t('judge.searching') }}</li>
+      } @else if (!resultados().length) {
+        <li class="js-msg">{{ i18n.t('judge.noResults') }}</li>
+      } @else {
+        @for (c of resultados(); track c.id) {
+          <li>
+            <button
+              type="button"
+              class="js-item"
+              [disabled]="jaEscalados().includes(c.id)"
+              (click)="escolher(c)"
+            >
+              <span class="js-nome">{{ c.display_name }}</span>
+              <span class="js-email">{{ c.email }}</span>
+              @if (jaEscalados().includes(c.id)) {
+                <span class="js-ja">{{ i18n.t('judge.added') }}</span>
+              }
+            </button>
+          </li>
+        }
+      }
+    </ul>
+  } @else if (termo().length) {
+    <p class="js-msg">{{ i18n.t('judge.minChars') }}</p>
+  }
+</div>

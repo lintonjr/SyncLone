@@ -173,7 +173,7 @@ router.get('/users', asyncHandler(async (req, res) => {
 
   const [linhas, total] = await Promise.all([
     db.query(
-      `SELECT u.id, u.display_name, u.email, u.role, u.avaliador, u.status, u.created_at,
+      `SELECT u.id, u.display_name, u.email, u.role, u.avaliador, u.juiz, u.status, u.created_at,
               (SELECT COUNT(*) FROM event_players ep WHERE ep.user_id = u.id) AS events_played,
               (SELECT COUNT(*) FROM events e WHERE e.owner_id = u.id) AS events_owned,
               (SELECT COUNT(*) FROM leagues l WHERE l.owner_id = u.id) AS leagues_owned,
@@ -201,6 +201,7 @@ router.get('/users/:id', asyncHandler(async (req, res) => {
     `SELECT u.id, u.display_name, u.email, u.role, u.status, u.created_at, u.profile_public,
             u.must_change_password,
             u.avaliador,
+            u.juiz,
             (SELECT COUNT(*) FROM event_players ep WHERE ep.user_id = u.id) AS events_played,
             (SELECT COUNT(*) FROM events e WHERE e.owner_id = u.id) AS events_owned
      FROM users u WHERE u.id = ?`,
@@ -379,6 +380,34 @@ router.post('/users/:id/avaliador', validate(schemas.marcarAvaliador), asyncHand
   });
 
   res.json({ id: alvo.id, avaliador: valor });
+}));
+
+/**
+ * Liga e desliga a credencial de juiz.
+ *
+ * Credencial, não escala: ela só faz a pessoa aparecer na busca de quem
+ * organiza um torneio. Quem arbitra o quê é decidido evento a evento, em
+ * `event_judges` — por isso tirar a marca aqui não desfaz escalas já feitas, do
+ * mesmo jeito que perder a marca de avaliador não apaga avaliação antiga.
+ */
+router.post('/users/:id/juiz', validate(schemas.marcarJuiz), asyncHandler(async (req, res) => {
+  const alvo = await db.get('SELECT * FROM users WHERE id = ?', [req.params.id]);
+  barrar(impedimentoParaEditar({ alvo, autorId: req.user.id }));
+
+  const ligar = req.body.juiz === true || req.body.juiz === 'true' || req.body.juiz === '1';
+  const valor = ligar ? 1 : 0;
+  if (Number(alvo.juiz) === valor) barrar('api.statusUnchanged');
+
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE users SET juiz = ? WHERE id = ?', [valor, alvo.id]);
+    await registrar(tx, {
+      usuario: alvo.id, acao: 'juiz', de: alvo.juiz ? 'sim' : 'nao', para: ligar ? 'sim' : 'nao',
+      autor: req.user.id, motivo: req.body.reason ?? null,
+    });
+    await notifyUsers(tx, [alvo.id], ligar ? 'notif.juizLigado' : 'notif.juizDesligado', null);
+  });
+
+  res.json({ id: alvo.id, juiz: valor });
 }));
 
 /**

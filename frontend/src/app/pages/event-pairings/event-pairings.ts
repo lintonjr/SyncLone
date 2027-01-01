@@ -1,4 +1,4 @@
-import { Component, computed, input, output, inject } from '@angular/core';
+import { Component, computed, input, output, inject, signal } from '@angular/core';
 import { I18nService } from '../../i18n/i18n';
 import { CommonModule } from '@angular/common';
 import { TournamentEvent, Pairing, Round } from '../../services/event';
@@ -14,6 +14,24 @@ import {
 } from '../event-detail/pod-view';
 import { RoundTimer } from '../event-my-round/event-my-round';
 import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
+import { JudgePanelComponent, PedidoDePenalidade } from '../../components/judge-panel/judge-panel';
+import { RegistroDeArbitragem } from '../../services/arbitragem';
+
+/** O recorte das mesas por resultado. */
+export type FiltroDeMesa = 'todas' | 'sem' | 'com';
+
+const CHAVE_FILTRO = 'manasync.pairings.filtro';
+
+/** O filtro escolhido da última vez neste navegador, ou "todas". */
+function filtroSalvo(): FiltroDeMesa {
+  try {
+    const salvo = localStorage.getItem(CHAVE_FILTRO);
+    if (salvo === 'todas' || salvo === 'sem' || salvo === 'com') return salvo;
+  } catch {
+    // segue para o padrão
+  }
+  return 'todas';
+}
 
 /** A rodada corrente e as suas mesas. */
 export interface CurrentRound {
@@ -30,7 +48,7 @@ export interface CurrentRound {
  */
 @Component({
   selector: 'app-event-pairings',
-  imports: [CommonModule, BadgeStripComponent],
+  imports: [CommonModule, BadgeStripComponent, JudgePanelComponent],
   templateUrl: './event-pairings.html',
   styleUrl: './event-pairings.scss',
 })
@@ -43,6 +61,14 @@ export class EventPairingsComponent {
   timer = input<RoundTimer | null>(null);
   swapMode = input(false);
   swapSelected = input<string | null>(null);
+  /**
+   * A arbitragem. `souJuiz` decide se a barra do juiz aparece — conveniência,
+   * não segurança: o servidor é que barra, e o registro nem trafega na rota
+   * pública do evento. `registro` é nulo para quem não pode vê-lo.
+   */
+  souJuiz = input(false);
+  registro = input<RegistroDeArbitragem | null>(null);
+  meuId = input<string | null>(null);
 
   startTimer = output<void>();
   toggleSwap = output<void>();
@@ -50,6 +76,10 @@ export class EventPairingsComponent {
   undo = output<void>();
   openResult = output<Pairing>();
   approve = output<string>();
+  assumirMesa = output<string>();
+  soltarMesa = output<string>();
+  tempoExtra = output<{ pairingId: string; minutos: number }>();
+  penalizar = output<PedidoDePenalidade>();
 
   isPodMode = computed(() => (this.ev()?.pod_size ?? 2) >= 3 || this.isTeamFormat());
   isClanFormat = computed(() => this.ev()?.tournament_format === 'clafronto');
@@ -96,6 +126,71 @@ export class EventPairingsComponent {
     return new Map([...bruto].map(([id, c]) => [id, cartelLabel(c)]));
   });
 
+  /**
+   * Procurar jogador e filtrar as mesas.
+   *
+   * Com 50 mesas na tela, achar "a mesa do Fábio" rolando a página é o que o
+   * organizador faz dez vezes por rodada. O filtro de resultado responde a outra
+   * pergunta da mesma noite: quais mesas ainda faltam fechar.
+   *
+   * Só aparece para quem conduz o torneio — juiz e organizador.
+   */
+  busca = signal('');
+  /**
+   * O filtro sobrevive ao recarregamento; a busca não.
+   *
+   * São coisas diferentes: "mostrar só o que falta fechar" é como a pessoa
+   * trabalha a noite toda, e ter que reescolher a cada F5 cansa. Já um nome
+   * digitado é uma pergunta de dez segundos — voltar com ele na tela depois de
+   * recarregar seria a tela mentindo sobre o que está mostrando.
+   */
+  filtro = signal<FiltroDeMesa>(filtroSalvo());
+
+  /** Sem acento e em minúsculas: ninguém digita "Fábio" com acento às pressas. */
+  private simplificar = (texto: string) =>
+    texto
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase();
+
+  /** As mesas da rodada corrente depois da busca e do filtro. */
+  mesasVisiveis = computed<Pairing[]>(() => {
+    const atual = this.current();
+    if (!atual) return [];
+    const alvo = this.simplificar(this.busca().trim());
+    const filtro = this.filtro();
+
+    return atual.pairings.filter((p) => {
+      if (filtro === 'sem' && p.result) return false;
+      if (filtro === 'com' && !p.result) return false;
+      if (!alvo) return true;
+      return [p.p1_name, p.p2_name, p.p3_name, p.p4_name].some(
+        (nome) => nome && this.simplificar(nome).includes(alvo),
+      );
+    });
+  });
+
+  /** Quantas mesas a rodada tem no total, para a tela dizer "3 de 50". */
+  totalDeMesas = computed(() => this.current()?.pairings.length ?? 0);
+
+  /** O recorte está escondendo mesa? É o que justifica mostrar a contagem. */
+  filtrando = computed(() => this.mesasVisiveis().length !== this.totalDeMesas());
+
+  /** Troca o filtro e lembra a escolha neste navegador. */
+  escolherFiltro(f: FiltroDeMesa) {
+    this.filtro.set(f);
+    try {
+      localStorage.setItem(CHAVE_FILTRO, f);
+    } catch {
+      // Armazenamento bloqueado (aba anônima, por exemplo): vale só nesta sessão.
+    }
+  }
+
+  limparBusca() {
+    this.busca.set('');
+    this.escolherFiltro('todas');
+  }
+
   /** "2-0-0" do jogador, ou "0-0-0" para quem ainda não jogou. */
   cartel(playerId: string | null | undefined): string {
     if (!playerId) return '';
@@ -115,10 +210,19 @@ export class EventPairingsComponent {
   currentRoundPairings = () => this.current();
   roundTimer = () => this.timer();
 
-  /** Só o dono edita, e nunca durante uma troca de assentos ou com o evento fechado. */
+  /**
+   * Quem lança resultado nesta tela: organizador e juiz escalado.
+   *
+   * É o mesmo recorte do servidor (`autoridadeDoLancamento`), e de propósito não
+   * cobre trocar assentos nem desfazer rodada — aquilo é condução do torneio, e
+   * continua só de quem organiza.
+   */
+  podeLancar = computed(() => this.isOwner() || this.souJuiz());
+
+  /** Quem lança também corrige, e nunca durante uma troca de assentos ou com o evento fechado. */
   canEditResult(pairing: Pairing, round: Round): boolean {
     if (!pairing.result || pairing.result === 'bye') return false;
-    if (!this.isOwner() || this.swapMode()) return false;
+    if (!this.podeLancar() || this.swapMode()) return false;
     const ev = this.ev();
     if (!ev || ev.status === 'completed') return false;
     return round.round_number === ev.current_round;

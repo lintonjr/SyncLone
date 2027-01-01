@@ -27,7 +27,10 @@ const eventStream = require('../services/eventStream');
 const {
   gerenciaEvento, respondePeloEvento, gerenciaLiga,
   papelDoUsuarioNoEvento, papelDoUsuarioNaLiga, idsDoTime,
+  julgaMesa, autoridadeDoLancamento, lancaConfirmado, ehJuizEscalado, juizesDoEvento,
 } = require('../lib/equipeLiga');
+const { penalidadeValida } = require('../lib/penalidades');
+const { contaAtiva } = require('../lib/contas');
 
 // A capa é uma foto: 5 MB. As regras de segurança do recebimento estão em
 // lib/uploads.js, compartilhadas com quem mais receber imagem.
@@ -516,9 +519,11 @@ router.get('/:id', asyncHandler(async (req, res) => {
            ep1.display_name as p1_name,
            ep2.display_name as p2_name,
            ep3.display_name as p3_name,
-           ep4.display_name as p4_name
+           ep4.display_name as p4_name,
+           uj.display_name as judge_name
          FROM pairings p
          JOIN rounds r ON r.id = p.round_id
+         LEFT JOIN users uj ON uj.id = p.judge_id
          LEFT JOIN event_players ep1 ON ep1.id = p.player1_id
          LEFT JOIN event_players ep2 ON ep2.id = p.player2_id
          LEFT JOIN event_players ep3 ON ep3.id = p.player3_id
@@ -527,6 +532,20 @@ router.get('/:id', asyncHandler(async (req, res) => {
         [req.params.id]
       )
     : [];
+
+  // Esta rota é PÚBLICA. O `p.*` acima traz as colunas de arbitragem junto, e
+  // elas não podem sair daqui: a extensão de tempo e a assinatura do resultado
+  // são do registro do juiz, e penalidade nenhuma chega perto deste payload.
+  // Quem arbitra lê tudo isso em `GET /events/:id/judging`, que pede login e
+  // confere a escala. Fica o `judge_id`/`judge_name`, que é o oposto de segredo:
+  // é o que faz o jogador saber quem está cuidando da mesa dele.
+  for (const mesa of pairings) {
+    delete mesa.extra_minutes;
+    delete mesa.extra_by;
+    delete mesa.extra_at;
+    delete mesa.result_by;
+    delete mesa.result_by_role;
+  }
 
   // Quem venceu a mesa sai do servidor, assento a assento.
   //
@@ -564,6 +583,12 @@ router.get('/:id', asyncHandler(async (req, res) => {
     // co-organizadores). A tela usa para mostrar os controles de organizador; quem
     // decide de verdade é a checagem de cada rota de escrita.
     league_organizer_ids: event.league_id ? await idsDoTime(db, event.league_id) : [],
+    // Quem arbitra este torneio. Sem e-mail: a tela só precisa do nome para
+    // mostrar "Juiz: Fulano" e do id para saber se quem abriu é da escala.
+    judges: (await juizesDoEvento(db, req.params.id)).map((j) => ({
+      user_id: j.user_id,
+      display_name: j.display_name,
+    })),
     players: ranked,
     rounds,
     pairings,
@@ -1740,7 +1765,13 @@ router.put('/:id/pairings/:pairingId', auth, validate(schemas.submitResult), asy
     const problema = conferirPlacar({ result, p1Games: p1_games, p2Games: p2_games, ehDuelo: isDuel });
     if (problema) throw new HttpError(problema.status, problema.message, problema.code);
 
-    const isOwner = gerenciaEvento(await papelDoUsuarioNoEvento(tx, event, req.user.id));
+    // Três autoridades, não duas. Até aqui a rota só perguntava "gerencia ou
+    // não"; o juiz escalado lança com a mesma força do organizador, e o papel
+    // de quem lançou fica gravado na mesa — ver `autoridadeDoLancamento`.
+    const papelNoEvento = await papelDoUsuarioNoEvento(tx, event, req.user.id);
+    const escalado = await ehJuizEscalado(tx, req.params.id, req.user.id);
+    const autoridade = autoridadeDoLancamento({ papel: papelNoEvento, escalado });
+    const isOwner = lancaConfirmado(autoridade);
     if (!isOwner) {
       // Player-Reported Results: a seated player may self-report the outcome of their own
       // still-pending match. In a 1v1 they can report a win, a loss, or a draw — e, desde
@@ -1766,8 +1797,9 @@ router.put('/:id/pairings/:pairingId', auth, validate(schemas.submitResult), asy
       if (!canSelfReport) throw new HttpError(403, 'Forbidden', 'api.forbidden');
     }
 
-    // Organizer-set results are confirmed immediately (they're the authority). A player's own
-    // self-report needs the organizer's approval before it counts towards standings.
+    // Organizer-set results are confirmed immediately (they're the authority), and so are a
+    // judge's. A player's own self-report needs the organizer's approval before it counts
+    // towards standings.
     const newStatus = isOwner ? 'confirmed' : 'pending';
 
     // Corrigir um resultado é só gravar o novo. Enquanto o retrospecto era uma
@@ -1780,8 +1812,11 @@ router.put('/:id/pairings/:pairingId', auth, validate(schemas.submitResult), asy
     // Trocar o resultado sem informar placar zera o placar anterior: manter um
     // 2×1 antigo sob um vencedor novo produziria um GW% que nunca aconteceu.
     await tx.run(
-      'UPDATE pairings SET result = ?, result_status = ?, p1_games = ?, p2_games = ? WHERE id = ? AND event_id = ?',
-      [result, newStatus, hasGameScore ? p1_games : null, hasGameScore ? p2_games : null, req.params.pairingId, req.params.id]
+      `UPDATE pairings SET result = ?, result_status = ?, p1_games = ?, p2_games = ?,
+                          result_by = ?, result_by_role = ?
+       WHERE id = ? AND event_id = ?`,
+      [result, newStatus, hasGameScore ? p1_games : null, hasGameScore ? p2_games : null,
+       req.user.id, autoridade, req.params.pairingId, req.params.id]
     );
 
     const pending = await pendingResultsCount(tx, pairing.round_id);
@@ -1805,10 +1840,17 @@ router.put('/:id/pairings/:pairingId', auth, validate(schemas.submitResult), asy
   res.json(updated);
 }));
 
-// Auth: approve a player-submitted result (owner only) — applies its already-stored points
+// Auth: approve a player-submitted result — applies its already-stored points.
+//
+// Quem aprova é quem tem autoridade sobre o resultado: organizador e juiz
+// escalado. Confirmar o que o jogador reportou é o mesmo ato de lançar, com
+// outra origem — separar os dois deixaria o juiz lançando a mesa inteira mas
+// sem poder dizer "sim, foi isso" sobre o que os dois jogadores já acordaram.
 router.post('/:id/pairings/:pairingId/approve', auth, asyncHandler(async (req, res) => {
   const updated = await db.transaction(async (tx) => {
-    const event = await liveManagedEvent(tx, req.params.id, req.user.id);
+    const { event, papel, escalado } = await eventoParaJulgar(tx, req.params.id, req.user.id);
+    assertNotFinished(event);
+    const autoridade = autoridadeDoLancamento({ papel, escalado });
 
     const pairing = await mesaDoEvento(tx, req.params.id, req.params.pairingId, { travar: true });
     if (!pairing.result) throw new HttpError(400, 'No result to approve');
@@ -1818,8 +1860,9 @@ router.post('/:id/pairings/:pairingId/approve', auth, asyncHandler(async (req, r
     // apenas não contava; confirmá-lo o coloca no cálculo, sem nenhuma escrita de
     // retrospecto — que é derivado das mesas confirmadas.
     await tx.run(
-      "UPDATE pairings SET result_status = 'confirmed' WHERE id = ? AND event_id = ?",
-      [req.params.pairingId, req.params.id]
+      `UPDATE pairings SET result_status = 'confirmed', result_by = ?, result_by_role = ?
+       WHERE id = ? AND event_id = ?`,
+      [req.user.id, autoridade, req.params.pairingId, req.params.id]
     );
 
     const pending = await pendingResultsCount(tx, pairing.round_id);
@@ -1833,6 +1876,258 @@ router.post('/:id/pairings/:pairingId/approve', auth, asyncHandler(async (req, r
 
   eventStream.broadcast(req.params.id);
   res.json(updated);
+}));
+
+
+// ── Arbitragem ──────────────────────────────────────────────────────────────
+
+/**
+ * O evento para quem arbitra: juiz escalado OU quem gerencia.
+ *
+ * Devolve o papel junto porque as rotas precisam saber com que autoridade a
+ * pessoa está agindo — e porque gravar "lançado pelo juiz" exige saber que era
+ * o juiz, e não o dono da loja que também abre a mesma tela.
+ */
+async function eventoParaJulgar(conn, eventId, userId, { travar = false } = {}) {
+  const event = await conn.get(
+    `SELECT * FROM events WHERE id = ?${travar ? ' FOR UPDATE' : ''}`,
+    [eventId]
+  );
+  if (!event) throw new HttpError(404, 'Event not found', 'api.eventNotFound');
+  const papel = await papelDoUsuarioNoEvento(conn, event, userId);
+  const escalado = await ehJuizEscalado(conn, eventId, userId);
+  if (!julgaMesa({ papel, escalado })) throw new HttpError(403, 'Forbidden', 'api.forbidden');
+  return { event, papel, escalado };
+}
+
+/**
+ * Escalar um juiz para este torneio.
+ *
+ * Quem escala é quem gerencia o evento (e o admin, que gerencia tudo). Só entra
+ * quem tem a credencial de juiz na conta: a escala é do torneio, a credencial é
+ * da plataforma, e misturar as duas faria qualquer organizador promover juiz.
+ */
+router.post('/:id/judges', auth, validate(schemas.escalarJuiz), asyncHandler(async (req, res) => {
+  const juizes = await db.transaction(async (tx) => {
+    const event = await managedEvent(tx, req.params.id, req.user.id);
+
+    const alvo = await tx.get('SELECT id, display_name, juiz, status FROM users WHERE id = ?', [req.body.user_id]);
+    if (!alvo || !contaAtiva(alvo.status)) throw new HttpError(404, 'User not found', 'api.userNotFound');
+    if (!Number(alvo.juiz)) throw new HttpError(400, 'This user is not a judge', 'api.notAJudge');
+
+    const ja = await tx.get('SELECT user_id FROM event_judges WHERE event_id = ? AND user_id = ?',
+      [event.id, alvo.id]);
+    if (ja) throw new HttpError(409, 'Already a judge in this event', 'api.judgeAlready');
+
+    await tx.run('INSERT INTO event_judges (event_id, user_id, added_by) VALUES (?, ?, ?)',
+      [event.id, alvo.id, req.user.id]);
+    await notifyUsers(tx, [alvo.id], 'notif.escaladoComoJuiz', { evento: event.name });
+    return juizesDoEvento(tx, event.id);
+  });
+  eventStream.broadcast(req.params.id);
+  res.status(201).json(juizes);
+}));
+
+/**
+ * Tirar da escala. Quem gerencia tira qualquer um; o juiz pode sair sozinho —
+ * ninguém fica preso a um torneio que não vai mais arbitrar.
+ */
+router.delete('/:id/judges/:userId', auth, asyncHandler(async (req, res) => {
+  const juizes = await db.transaction(async (tx) => {
+    const event = await tx.get('SELECT * FROM events WHERE id = ?', [req.params.id]);
+    if (!event) throw new HttpError(404, 'Event not found', 'api.eventNotFound');
+
+    const souEu = req.params.userId === req.user.id;
+    if (!souEu && !gerenciaEvento(await papelDoUsuarioNoEvento(tx, event, req.user.id))) {
+      throw new HttpError(403, 'Forbidden', 'api.forbidden');
+    }
+
+    const linha = await tx.get('SELECT user_id FROM event_judges WHERE event_id = ? AND user_id = ?',
+      [event.id, req.params.userId]);
+    if (!linha) throw new HttpError(404, 'Judge not found', 'api.judgeNotFound');
+
+    await tx.run('DELETE FROM event_judges WHERE event_id = ? AND user_id = ?',
+      [event.id, req.params.userId]);
+    // As mesas que ele assumiu ficam sem juiz: a escala acabou, o registro do que
+    // ele fez (penalidades, resultados lançados) fica.
+    await tx.run('UPDATE pairings SET judge_id = NULL WHERE event_id = ? AND judge_id = ?',
+      [event.id, req.params.userId]);
+    return juizesDoEvento(tx, event.id);
+  });
+  eventStream.broadcast(req.params.id);
+  res.json(juizes);
+}));
+
+/**
+ * Assumir a mesa: é o que faz o jogador parar de levantar a mão e o juiz saber
+ * que aquela mesa já tem alguém. Uma mesa, um juiz por vez.
+ */
+router.post('/:id/pairings/:pairingId/judge', auth, asyncHandler(async (req, res) => {
+  await db.transaction(async (tx) => {
+    await eventoParaJulgar(tx, req.params.id, req.user.id);
+    const mesa = await mesaDoEvento(tx, req.params.id, req.params.pairingId, { travar: true });
+    if (mesa.judge_id && mesa.judge_id !== req.user.id) {
+      const outro = await tx.get('SELECT display_name FROM users WHERE id = ?', [mesa.judge_id]);
+      throw new HttpError(409, `Table already taken by ${outro?.display_name ?? 'another judge'}`, 'api.tableHasJudge');
+    }
+    await tx.run('UPDATE pairings SET judge_id = ? WHERE id = ?', [req.user.id, mesa.id]);
+  });
+  eventStream.broadcast(req.params.id);
+  res.json({ id: req.params.pairingId, judge_id: req.user.id });
+}));
+
+/** Soltar a mesa. Quem assumiu, ou quem gerencia o evento. */
+router.delete('/:id/pairings/:pairingId/judge', auth, asyncHandler(async (req, res) => {
+  await db.transaction(async (tx) => {
+    const { papel } = await eventoParaJulgar(tx, req.params.id, req.user.id);
+    const mesa = await mesaDoEvento(tx, req.params.id, req.params.pairingId, { travar: true });
+    if (mesa.judge_id && mesa.judge_id !== req.user.id && !gerenciaEvento(papel)) {
+      throw new HttpError(403, 'Forbidden', 'api.forbidden');
+    }
+    await tx.run('UPDATE pairings SET judge_id = NULL WHERE id = ?', [mesa.id]);
+  });
+  eventStream.broadcast(req.params.id);
+  res.json({ id: req.params.pairingId, judge_id: null });
+}));
+
+/**
+ * Anotar extensão de tempo na mesa.
+ *
+ * **Não mexe no cronômetro.** A rodada continua contando de
+ * `rounds.timer_started_at` + `events.round_minutes`; isto é o aviso de que
+ * aquela mesa está estendida, para o juiz que passa no salão. Por isso errar o
+ * número aqui não desorganiza a rodada de ninguém.
+ *
+ * O valor **substitui** o que estava lá, em vez de somar. Errar para mais é o
+ * engano comum, e corrigir tem que ser digitar o número certo: somando, o juiz
+ * que pôs 13 por engano não teria como voltar para 5 — teria que calcular a
+ * diferença, de cabeça, com a mesa esperando. Zero apaga a anotação.
+ */
+router.post('/:id/pairings/:pairingId/extra-time', auth, validate(schemas.tempoExtra),
+  asyncHandler(async (req, res) => {
+    const mesa = await db.transaction(async (tx) => {
+      await eventoParaJulgar(tx, req.params.id, req.user.id);
+      const atual = await mesaDoEvento(tx, req.params.id, req.params.pairingId, { travar: true });
+      const minutos = req.body.minutes;
+      await tx.run(
+        `UPDATE pairings SET extra_minutes = ?, extra_by = ?, extra_at = ${minutos ? 'NOW()' : 'NULL'}
+         WHERE id = ?`,
+        [minutos, minutos ? req.user.id : null, atual.id]
+      );
+      return tx.get('SELECT id, extra_minutes, extra_at FROM pairings WHERE id = ?', [atual.id]);
+    });
+    eventStream.broadcast(req.params.id);
+    res.json(mesa);
+  }));
+
+/**
+ * O registro de arbitragem do evento: penalidades, relatos e extensões.
+ *
+ * Rota separada, e fechada, porque o `GET /events/:id` é **público**: qualquer
+ * penalidade que viajasse por lá estaria aberta na API, por mais escondida que
+ * ficasse na tela. Veem: juiz escalado neste evento e quem gerencia o evento.
+ * O jogador penalizado não vê, e juiz credenciado de fora desta escala também
+ * não.
+ */
+router.get('/:id/judging', auth, asyncHandler(async (req, res) => {
+  await eventoParaJulgar(db, req.params.id, req.user.id);
+
+  const [penalidades, mesas] = await Promise.all([
+    db.query(
+      `SELECT p.id, p.event_player_id, p.pairing_id, p.round_id, p.tipo, p.descricao,
+              p.created_at, p.revoked_at,
+              ep.display_name AS player_name,
+              j.display_name AS judge_name,
+              rv.display_name AS revoked_by_name,
+              r.round_number
+       FROM penalties p
+       JOIN event_players ep ON ep.id = p.event_player_id
+       JOIN users j ON j.id = p.judge_id
+       LEFT JOIN users rv ON rv.id = p.revoked_by
+       LEFT JOIN rounds r ON r.id = p.round_id
+       WHERE p.event_id = ?
+       ORDER BY p.created_at DESC`,
+      [req.params.id]
+    ),
+    db.query(
+      `SELECT p.id AS pairing_id, p.extra_minutes, p.extra_at,
+              eb.display_name AS extra_by_name,
+              rb.display_name AS result_by_name, p.result_by_role
+       FROM pairings p
+       LEFT JOIN users eb ON eb.id = p.extra_by
+       LEFT JOIN users rb ON rb.id = p.result_by
+       WHERE p.event_id = ? AND (p.extra_minutes > 0 OR p.result_by IS NOT NULL)`,
+      [req.params.id]
+    ),
+  ]);
+
+  res.json({ penalties: penalidades, tables: mesas });
+}));
+
+/**
+ * Aplicar penalidade.
+ *
+ * O tipo é conferido contra a lista do jogo do evento: mandar "Quad Prize" num
+ * torneio de Magic é 400, porque aquela penalidade não existe lá. O relato é
+ * obrigatório — o tipo sozinho não responde nada quando o jogador perguntar, no
+ * dia seguinte, por que levou Game Loss.
+ *
+ * A penalidade **não** mexe no placar. Game Loss e Match Loss ficam registrados;
+ * quem lança o resultado continua sendo gente, não a consequência automática.
+ */
+router.post('/:id/penalties', auth, validate(schemas.aplicarPenalidade), asyncHandler(async (req, res) => {
+  const penalidade = await db.transaction(async (tx) => {
+    const { event } = await eventoParaJulgar(tx, req.params.id, req.user.id);
+
+    if (!penalidadeValida(event.game, req.body.tipo)) {
+      throw new HttpError(400, 'This penalty does not exist for this game', 'api.invalidPenalty');
+    }
+
+    const jogador = await tx.get('SELECT id FROM event_players WHERE id = ? AND event_id = ?',
+      [req.body.event_player_id, event.id]);
+    if (!jogador) throw new HttpError(404, 'Player not found', 'api.playerNotFound');
+
+    // A mesa é opcional: penalidade fora de mesa acontece (atraso para a
+    // chamada, conduta no salão) e precisa caber. Quando vem, a rodada sai dela.
+    let mesa = null;
+    if (req.body.pairing_id) {
+      mesa = await mesaDoEvento(tx, event.id, req.body.pairing_id);
+    }
+
+    const id = uuidv4();
+    await tx.run(
+      `INSERT INTO penalties (id, event_id, event_player_id, round_id, pairing_id, tipo, descricao, judge_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, event.id, jogador.id, mesa ? mesa.round_id : null, mesa ? mesa.id : null,
+       req.body.tipo, req.body.descricao, req.user.id]
+    );
+    return tx.get('SELECT * FROM penalties WHERE id = ?', [id]);
+  });
+  eventStream.broadcast(req.params.id);
+  res.status(201).json(penalidade);
+}));
+
+/**
+ * Revogar: o errar-sem-apagar.
+ *
+ * Penalidade não se deleta. Errou o jogador ou o tipo, revoga e lança de novo —
+ * registro disciplinar que some do banco não serve de registro, e a linha
+ * revogada continua contando a história para o próximo juiz que abrir a mesa.
+ */
+router.post('/:id/penalties/:penaltyId/revoke', auth, asyncHandler(async (req, res) => {
+  const penalidade = await db.transaction(async (tx) => {
+    await eventoParaJulgar(tx, req.params.id, req.user.id);
+    const atual = await tx.get('SELECT * FROM penalties WHERE id = ? AND event_id = ?',
+      [req.params.penaltyId, req.params.id]);
+    if (!atual) throw new HttpError(404, 'Penalty not found', 'api.penaltyNotFound');
+    if (atual.revoked_at) throw new HttpError(409, 'Already revoked', 'api.penaltyAlreadyRevoked');
+
+    await tx.run('UPDATE penalties SET revoked_at = NOW(), revoked_by = ? WHERE id = ?',
+      [req.user.id, atual.id]);
+    return tx.get('SELECT * FROM penalties WHERE id = ?', [atual.id]);
+  });
+  eventStream.broadcast(req.params.id);
+  res.json(penalidade);
 }));
 
 module.exports = router;

@@ -65,13 +65,70 @@
         </div>
       }
     </div>
+    <!-- Achar a mesa de alguém no meio de cinquenta, e ver o que falta fechar.
+         De quem conduz o torneio: juiz e organizador. -->
+    @if (isOwner() || souJuiz()) {
+      <div class="mesa-busca">
+        <input
+          type="search"
+          id="busca-mesa"
+          class="mb-input"
+          [placeholder]="i18n.t('pairings.searchPlayer')"
+          [value]="busca()"
+          (input)="busca.set($any($event.target).value)"
+          [attr.aria-label]="i18n.t('pairings.searchPlayer')"
+        />
+        <span class="mb-filtros" role="group" [attr.aria-label]="i18n.t('pairings.filterLabel')">
+          <button
+            class="mb-f"
+            [class.ativo]="filtro() === 'todas'"
+            [attr.aria-pressed]="filtro() === 'todas'"
+            (click)="escolherFiltro('todas')"
+          >
+            {{ i18n.t('pairings.filterAll') }}
+          </button>
+          <button
+            class="mb-f"
+            [class.ativo]="filtro() === 'sem'"
+            [attr.aria-pressed]="filtro() === 'sem'"
+            (click)="escolherFiltro('sem')"
+          >
+            {{ i18n.t('pairings.filterOpen') }}
+          </button>
+          <button
+            class="mb-f"
+            [class.ativo]="filtro() === 'com'"
+            [attr.aria-pressed]="filtro() === 'com'"
+            (click)="escolherFiltro('com')"
+          >
+            {{ i18n.t('pairings.filterDone') }}
+          </button>
+        </span>
+        @if (filtrando()) {
+          <span class="mb-conta">
+            {{ i18n.t('pairings.showingOf', { n: mesasVisiveis().length, total: totalDeMesas() }) }}
+          </span>
+          <button class="mb-limpar" (click)="limparBusca()">
+            {{ i18n.t('pairings.clearFilter') }}
+          </button>
+        }
+      </div>
+
+      @if (!mesasVisiveis().length) {
+        <p class="mb-vazio">{{ i18n.t('pairings.noMatch') }}</p>
+      }
+    }
+
     @if (isPodMode()) {
       <div class="pods-grid">
-        @for (p of currentRoundPairings()!.pairings; track p.id) {
+        @for (p of mesasVisiveis(); track p.id) {
           <div class="pod-card card">
             <div class="pod-header">
               <span class="pod-label">{{ i18n.t('pairings.pod') }} {{ p.table_number }}</span>
-              @if (!p.result && isOwner() && !swapMode()) {
+              @if (p.judge_name; as nomeDoJuiz) {
+                <span class="judge-at">{{ i18n.t('judge.at', { nome: nomeDoJuiz }) }}</span>
+              }
+              @if (!p.result && podeLancar() && !swapMode()) {
                 <button
                   class="btn btn-ghost"
                   style="font-size: 11px; padding: 3px 8px"
@@ -102,7 +159,7 @@
                             : 'Done'
                     }}
                   </span>
-                  @if (isOwner() && p.result_status === 'pending') {
+                  @if (podeLancar() && p.result_status === 'pending') {
                     <button
                       class="btn btn-primary"
                       style="font-size: 11px; padding: 3px 8px"
@@ -161,7 +218,7 @@
                   @if (isTeamFormat()) {
                     <span class="clan-tag">{{ clanOf(player.id) }}</span>
                   }
-                  @if (p.result && (p.result_status === 'confirmed' || isOwner())) {
+                  @if (p.result && (p.result_status === 'confirmed' || podeLancar())) {
                     <span
                       class="pod-result-badge"
                       [class]="'prb-' + podPlayerResult(p, player.slot)"
@@ -193,6 +250,18 @@
                 </div>
               }
             </div>
+            @if (souJuiz()) {
+              <app-judge-panel
+                [ev]="ev()"
+                [pairing]="p"
+                [registro]="registro()"
+                [meuId]="meuId()"
+                (assumir)="assumirMesa.emit(p.id)"
+                (soltar)="soltarMesa.emit(p.id)"
+                (tempoExtra)="tempoExtra.emit({ pairingId: p.id, minutos: $event })"
+                (penalizar)="penalizar.emit($event)"
+              />
+            }
           </div>
         }
       </div>
@@ -206,15 +275,22 @@
               <th class="col-vs"></th>
               <th>{{ i18n.t('pairings.player2') }}</th>
               <th>{{ i18n.t('pairings.result') }}</th>
-              @if (isOwner()) {
+              @if (podeLancar()) {
                 <th></th>
               }
             </tr>
           </thead>
           <tbody>
-            @for (p of currentRoundPairings()!.pairings; track p.id) {
+            @for (p of mesasVisiveis(); track p.id) {
               <tr>
-                <td class="col-table table-num">{{ p.table_number }}</td>
+                <td class="col-table table-num">
+                  {{ p.table_number }}
+                  @if (p.judge_name; as nomeDoJuiz) {
+                    <span class="judge-at" [title]="i18n.t('judge.at', { nome: nomeDoJuiz })"
+                      >⚖</span
+                    >
+                  }
+                </td>
                 <td class="player-col">
                   {{ p.p1_name }}
                   <app-badge-strip [badges]="badgesOf(p.player1_id)" />
@@ -269,7 +345,7 @@
                     <span class="game-score-badge">{{ gameScoreLabel(p) }}</span>
                   }
                 </td>
-                @if (isOwner()) {
+                @if (podeLancar()) {
                   <td>
                     @if (!p.result && !swapMode()) {
                       <button
@@ -311,6 +387,24 @@
                   </td>
                 }
               </tr>
+              <!-- A barra do juiz vira uma linha abaixo da mesa: numa tabela, a
+                   alternativa seria espremer seis controles numa célula. -->
+              @if (souJuiz()) {
+                <tr class="judge-row">
+                  <td [attr.colspan]="podeLancar() ? 6 : 5">
+                    <app-judge-panel
+                      [ev]="ev()"
+                      [pairing]="p"
+                      [registro]="registro()"
+                      [meuId]="meuId()"
+                      (assumir)="assumirMesa.emit(p.id)"
+                      (soltar)="soltarMesa.emit(p.id)"
+                      (tempoExtra)="tempoExtra.emit({ pairingId: p.id, minutos: $event })"
+                      (penalizar)="penalizar.emit($event)"
+                    />
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

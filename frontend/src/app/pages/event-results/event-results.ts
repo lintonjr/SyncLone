@@ -1,4 +1,4 @@
-import { Component, computed, input, output, inject } from '@angular/core';
+import { Component, computed, input, output, inject, signal } from '@angular/core';
 import { I18nService } from '../../i18n/i18n';
 import { CommonModule } from '@angular/common';
 import { TournamentEvent, Pairing, Round } from '../../services/event';
@@ -52,6 +52,35 @@ export class EventResultsComponent {
   /** As badges de cada jogador, pelo id da inscrição que a mesa carrega. */
   private badgesDoElenco = computed(() => badgesDasMesas(this.ev()?.players));
   badgesOf = (playerId?: string | null) => this.badgesDoElenco()(playerId);
+
+  /**
+   * Rodadas recolhidas, por id.
+   *
+   * Sete rodadas de cinquenta mesas são mil linhas numa aba só; quem veio
+   * conferir a rodada 2 não quer rolar por cima das outras seis. Nasce tudo
+   * aberto — recolher é escolha de quem está lendo, não estado de partida.
+   */
+  recolhidas = signal<Set<string>>(new Set());
+
+  estaRecolhida = (roundId: string) => this.recolhidas().has(roundId);
+
+  alternarRodada(roundId: string) {
+    this.recolhidas.update((atual) => {
+      const nova = new Set(atual);
+      if (!nova.delete(roundId)) nova.add(roundId);
+      return nova;
+    });
+  }
+
+  /** Tudo recolhido quando há rodada e nenhuma está aberta. */
+  tudoRecolhido = computed(() => {
+    const rodadas = this.rounds();
+    return rodadas.length > 0 && rodadas.every((r) => this.recolhidas().has(r.id));
+  });
+
+  alternarTodas() {
+    this.recolhidas.set(this.tudoRecolhido() ? new Set() : new Set(this.rounds().map((r) => r.id)));
+  }
 
   podPlayers = podPlayers;
   podPlayerResult = podPlayerResult;

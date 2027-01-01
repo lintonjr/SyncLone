@@ -475,3 +475,90 @@
 .pod-player .cartel {
   margin-left: 6px;
 }
+
+/* ── Arbitragem ──
+   Quem cuida da mesa aparece para todo mundo: é o que evita a mão levantada.
+   A barra de ações, não — ela só é desenhada para quem arbitra. */
+.judge-at {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.judge-row td {
+  padding: 0;
+  background: var(--surface2);
+}
+
+/* ── Busca e filtro de mesas ──
+   Cinquenta mesas na tela; achar a do Fábio e ver o que falta fechar são as
+   duas perguntas que se repetem a noite inteira. */
+.mesa-busca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.mb-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.mb-filtros {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mb-f {
+  padding: 7px 12px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:last-child {
+    border-right: 0;
+  }
+  &:hover {
+    color: var(--text);
+  }
+  &.ativo {
+    background: var(--accent);
+    color: #fff;
+  }
+}
+
+.mb-conta {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-limpar {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.mb-vazio {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+}

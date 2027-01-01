@@ -1,0 +1,159 @@
+/* A barra é deliberadamente sóbria: ela divide espaço com a mesa, que é o que
+   o salão está lendo. O destaque fica para o que o juiz precisa achar de
+   relance — quem está na mesa e se há extensão. */
+.judge-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+}
+
+.jb-tag {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.jb-who {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.jb-extra {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.jb-sig {
+  color: var(--text-muted);
+}
+
+.jb-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.jb-tempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.jb-min {
+  width: 52px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.jb-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.jb-ok {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.jb-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.jb-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  flex: 1 1 140px;
+}
+
+.jb-wide {
+  flex: 1 1 100%;
+}
+
+.jb-select,
+.jb-texto {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  width: 100%;
+}
+
+.jb-form-acoes {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  align-items: flex-end;
+}
+
+.jb-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jb-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--text-muted);
+
+  strong {
+    color: var(--text);
+  }
+  &.revogada {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+}
+
+.jb-item-nota {
+  flex: 1 1 100%;
+}
+
+.jb-item-rev {
+  text-decoration: none;
+  color: var(--text-muted);
+}

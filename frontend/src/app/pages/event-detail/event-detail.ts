@@ -25,6 +25,9 @@ import { EventClanEnrollComponent, InscricaoDeCla } from '../event-clan-enroll/e
 import { EventPairingsComponent } from '../event-pairings/event-pairings';
 import { EventResultsComponent } from '../event-results/event-results';
 import { DataEventoPipe } from '../../lib/data-evento.pipe';
+import { ArbitragemService, RegistroDeArbitragem } from '../../services/arbitragem';
+import { PedidoDePenalidade } from '../../components/judge-panel/judge-panel';
+import { JudgeSearchComponent } from '../../components/judge-search/judge-search';
 
 @Component({
   selector: 'app-event-detail',
@@ -40,6 +43,7 @@ import { DataEventoPipe } from '../../lib/data-evento.pipe';
     EventAddPlayerComponent,
     EventResultComponent,
     EventClanEnrollComponent,
+    JudgeSearchComponent,
   ],
   templateUrl: './event-detail.html',
   styleUrl: './event-detail.scss',
@@ -48,6 +52,7 @@ export class EventDetailComponent implements OnInit, OnDestroy {
   i18n = inject(I18nService);
   id = input<string>('');
   private eventSvc = inject(EventService);
+  private arbSvc = inject(ArbitragemService);
   private router = inject(Router);
   private dialog = inject(DialogService);
   auth = inject(AuthService);
@@ -57,6 +62,8 @@ export class EventDetailComponent implements OnInit, OnDestroy {
   // O histórico do elenco: vazio para quem não gerencia o evento, porque a rota
   // que o serve é fechada — ela nomeia quem agiu.
   historico = signal<EventPlayerHistory[]>([]);
+  /** O registro de arbitragem. Nulo para quem não pode vê-lo — a rota é fechada. */
+  registro = signal<RegistroDeArbitragem | null>(null);
   loading = signal(true);
   tab = signal<'standings' | 'pairings' | 'results' | 'myround'>('standings');
   actionLoading = signal(false);
@@ -448,6 +455,7 @@ export class EventDetailComponent implements OnInit, OnDestroy {
         this.event.set(ev);
         this.loading.set(false);
         this.loadHistory();
+        this.loadArbitragem();
       },
       error: () => this.loading.set(false),
     });
@@ -468,6 +476,102 @@ export class EventDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Quem arbitra este torneio: juiz escalado, ou quem organiza (que também vê).
+   *
+   * É o que decide se a barra do juiz é desenhada. Conveniência, não segurança:
+   * cada ação é conferida de novo no servidor, e o registro de penalidades nem
+   * chega ao navegador de quem não pode lê-lo.
+   */
+  /** Ids já na escala: a busca os mostra marcados em vez de deixar escalar de novo. */
+  escalados = computed(() => (this.event()?.judges ?? []).map((j) => j.user_id));
+
+  souJuiz = computed(() => {
+    const eu = this.auth.currentUser();
+    if (!eu) return false;
+    return this.isOwner() || !!this.event()?.judges?.some((j) => j.user_id === eu.id);
+  });
+
+  /**
+   * O registro fechado: penalidades, relatos e extensões.
+   *
+   * Só sai a chamada para quem pode — e um 403 aqui não estraga a página: sem
+   * registro, a mesa continua desenhada, só sem as anotações.
+   */
+  private loadArbitragem() {
+    if (!this.souJuiz()) return this.registro.set(null);
+    this.arbSvc.registro(this.id()).subscribe({
+      next: (r) => this.registro.set(r),
+      error: () => this.registro.set(null),
+    });
+  }
+
+  /** Depois de qualquer ação de arbitragem: o evento muda, o registro também. */
+  private recarregarArbitragem() {
+    this.refresh();
+    this.loadArbitragem();
+  }
+
+  assumirMesa(pairingId: string) {
+    this.arbSvc.assumirMesa(this.id(), pairingId).subscribe({
+      next: () => this.recarregarArbitragem(),
+      error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
+    });
+  }
+
+  soltarMesa(pairingId: string) {
+    this.arbSvc.soltarMesa(this.id(), pairingId).subscribe({
+      next: () => this.recarregarArbitragem(),
+      error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
+    });
+  }
+
+  lancarTempoExtra({ pairingId, minutos }: { pairingId: string; minutos: number }) {
+    this.arbSvc.tempoExtra(this.id(), pairingId, minutos).subscribe({
+      next: () => this.recarregarArbitragem(),
+      error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
+    });
+  }
+
+  aplicarPenalidade(pedido: PedidoDePenalidade) {
+    this.arbSvc.penalizar(this.id(), pedido).subscribe({
+      next: () => this.loadArbitragem(),
+      error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
+    });
+  }
+
+  async revogarPenalidade(id: string) {
+    const ok = await this.dialog.confirm({
+      titulo: this.i18n.t('judge.penaltyRevoke'),
+      mensagem: this.i18n.t('judge.penaltyRevokeConfirm'),
+    });
+    if (!ok) return;
+    this.arbSvc.revogar(this.id(), id).subscribe({
+      next: () => this.loadArbitragem(),
+      error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
+    });
+  }
+
+  /** Escalar e desescalar: do organizador, não do juiz. */
+  escalarJuiz(userId: string) {
+    this.arbSvc.escalar(this.id(), userId).subscribe({
+      next: () => this.recarregarArbitragem(),
+      error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
+    });
+  }
+
+  async tirarDaEscala(userId: string, nome: string) {
+    const ok = await this.dialog.confirm({
+      titulo: this.i18n.t('judge.remove'),
+      mensagem: this.i18n.t('judge.removeConfirm', { nome }),
+    });
+    if (!ok) return;
+    this.arbSvc.tirarDaEscala(this.id(), userId).subscribe({
+      next: () => this.recarregarArbitragem(),
+      error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
+    });
+  }
+
   // Silent refetch used when the SSE stream pings that something changed elsewhere —
   // deliberately doesn't touch `loading`, so it never flashes the full-page spinner.
   refresh() {
@@ -475,6 +579,7 @@ export class EventDetailComponent implements OnInit, OnDestroy {
       next: (ev) => {
         this.event.set(ev);
         this.loadHistory();
+        this.loadArbitragem();
       },
     });
   }

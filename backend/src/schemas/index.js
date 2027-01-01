@@ -212,6 +212,34 @@ const schemas = {
     reason: blank(z.string().trim().max(1000).optional()),
   }),
 
+  marcarJuiz: z.object({
+    juiz: z.union([z.boolean(), z.enum(['true', 'false', '0', '1'])]),
+    reason: blank(z.string().trim().max(1000).optional()),
+  }),
+
+  // --- Arbitragem ---
+
+  escalarJuiz: z.object({
+    user_id: z.string().trim().min(1).max(36),
+  }),
+
+  // Anotação de extensão: o cronômetro da rodada não olha para isto, mas 30
+  // minutos de uma vez já é outra rodada — o teto evita o dedo escorregado.
+  // Zero é válido e significa apagar a anotação.
+  tempoExtra: z.object({
+    minutes: z.coerce.number().int().min(0).max(30),
+  }),
+
+  // O tipo é conferido na rota contra a lista do jogo do evento
+  // (lib/penalidades.js): o schema não sabe de que evento se trata.
+  aplicarPenalidade: z.object({
+    event_player_id: z.string().trim().min(1).max(36),
+    tipo: z.string().trim().min(1).max(30),
+    // Obrigatória: tipo sem relato não responde nada no dia seguinte.
+    descricao: z.string().trim().min(3).max(500),
+    pairing_id: blank(z.string().trim().max(36).optional()),
+  }),
+
   // --- Avaliação de coleção ---
 
   criarAvaliacao: z.object({

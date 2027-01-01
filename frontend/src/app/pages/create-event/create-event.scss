@@ -113,3 +113,34 @@
   line-height: 1.45;
   color: var(--text-muted);
 }
+
+/* A escala montada antes de o torneio existir: as pessoas viram fichas que se
+   tiram com um clique, porque errar aqui é comum e desfazer tem que ser barato. */
+.juiz-escala {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.juiz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border-radius: 999px;
+  background: var(--surface2);
+  font-size: 13px;
+}
+
+.juiz-x {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+}

@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { BadgeNaLinha } from '../components/badge-strip/badge-strip';
+import { JuizDoEvento } from './arbitragem';
 
 export type EventSignal = 'update' | 'deleted';
 
@@ -44,6 +45,8 @@ export interface TournamentEvent {
   // Time da liga do evento (dono e co-organizadores): também gerencia o evento.
   league_owner_id?: string | null;
   league_organizer_ids?: string[];
+  /** Quem arbitra este torneio. Sem e-mail: a rota do evento é pública. */
+  judges?: JuizDoEvento[];
   player_count?: number;
   players?: Player[];
   rounds?: Round[];
@@ -169,6 +172,14 @@ export interface Pairing {
    * duplas são dois, e a regra que sabe disso é a mesma que distribui os pontos.
    */
   winner_ids?: string[];
+  /**
+   * O juiz que assumiu a mesa. Visível para todo mundo de propósito: é o que faz
+   * o jogador saber quem está cuidando da mesa dele, em vez de levantar a mão.
+   * O resto da arbitragem (extensão, penalidade, quem lançou) não vem por aqui —
+   * a rota do evento é pública, e aquilo fica em `GET /events/:id/judging`.
+   */
+  judge_id?: string | null;
+  judge_name?: string | null;
 }
 
 /**

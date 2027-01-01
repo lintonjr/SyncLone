@@ -351,4 +351,140 @@ describe('EventPairingsComponent — cartel', () => {
     expect(fixture.componentInstance.badgesOf('p2')).toEqual([]);
     expect(fixture.componentInstance.badgesOf(null)).toEqual([]);
   });
+
+  it('a barra do juiz só existe para quem arbitra', async () => {
+    // A tela esconder não é a segurança — o servidor é —, mas oferecer um botão
+    // que vai dar 403 é o tipo de coisa que faz o juiz desconfiar do sistema no
+    // meio do salão.
+    const semJuiz = montar({ pod_size: 2 }, [umaMesa()]);
+    await semJuiz.whenStable();
+    expect((semJuiz.nativeElement as HTMLElement).querySelector('app-judge-panel')).toBeFalsy();
+
+    const comJuiz = TestBed.createComponent(EventPairingsComponent);
+    comJuiz.componentRef.setInput('ev', umEvento({ pod_size: 2 }));
+    comJuiz.componentRef.setInput('isOwner', true);
+    comJuiz.componentRef.setInput('current', { round: umaRodada(), pairings: [umaMesa()] });
+    comJuiz.componentRef.setInput('souJuiz', true);
+    comJuiz.detectChanges();
+    await comJuiz.whenStable();
+    expect((comJuiz.nativeElement as HTMLElement).querySelector('app-judge-panel')).toBeTruthy();
+  });
+
+  it('mostra quem cuida da mesa para todo mundo, inclusive sem ser juiz', async () => {
+    const fixture = montar({ pod_size: 2 }, [umaMesa({ judge_id: 'j1', judge_name: 'Marina' })]);
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+
+    expect(html.querySelector('.judge-at')).toBeTruthy();
+    expect(html.querySelector('.judge-at')?.getAttribute('title')).toContain('Marina');
+  });
+
+  describe('busca e filtro de mesas', () => {
+    const mesas = [
+      umaMesa({ id: 'm1', p1_name: 'Fábio Castro', p2_name: 'Ana Lima', result: 'player1' }),
+      umaMesa({ id: 'm2', p1_name: 'Bruno Sato', p2_name: 'Carla Reis', result: undefined }),
+      umaMesa({ id: 'm3', p1_name: 'Diego Nunes', p2_name: 'Elisa Dias', result: undefined }),
+    ];
+
+    function comFiltro(busca = '', filtro: 'todas' | 'sem' | 'com' = 'todas') {
+      const fixture = montar({ pod_size: 2 }, mesas);
+      fixture.componentRef.setInput('souJuiz', true);
+      fixture.componentInstance.busca.set(busca);
+      fixture.componentInstance.filtro.set(filtro);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('acha o jogador mesmo sem o acento', async () => {
+      // Ninguém digita "Fábio" com acento no meio do salão.
+      const fixture = comFiltro('fabio');
+      await fixture.whenStable();
+      expect(fixture.componentInstance.mesasVisiveis().map((m) => m.id)).toEqual(['m1']);
+    });
+
+    it('acha pelo nome do segundo jogador também', async () => {
+      const fixture = comFiltro('carla');
+      await fixture.whenStable();
+      expect(fixture.componentInstance.mesasVisiveis().map((m) => m.id)).toEqual(['m2']);
+    });
+
+    it('separa o que falta fechar do que já fechou', async () => {
+      const sem = comFiltro('', 'sem');
+      await sem.whenStable();
+      expect(sem.componentInstance.mesasVisiveis().map((m) => m.id)).toEqual(['m2', 'm3']);
+
+      const com = comFiltro('', 'com');
+      await com.whenStable();
+      expect(com.componentInstance.mesasVisiveis().map((m) => m.id)).toEqual(['m1']);
+    });
+
+    it('busca e filtro valem juntos', async () => {
+      const fixture = comFiltro('bruno', 'com');
+      await fixture.whenStable();
+      expect(fixture.componentInstance.mesasVisiveis()).toEqual([]);
+    });
+
+    it('lembra o filtro escolhido entre visitas', async () => {
+      // "Só o que falta fechar" é como a pessoa trabalha a noite toda; ter que
+      // reescolher a cada recarregamento cansa.
+      const fixture = comFiltro();
+      await fixture.whenStable();
+      fixture.componentInstance.escolherFiltro('sem');
+      expect(localStorage.getItem('manasync.pairings.filtro')).toBe('sem');
+
+      // Uma tela nova nasce com a escolha de volta.
+      const outra = montar({ pod_size: 2 }, mesas);
+      await outra.whenStable();
+      expect(outra.componentInstance.filtro()).toBe('sem');
+
+      localStorage.removeItem('manasync.pairings.filtro');
+    });
+
+    it('a busca NÃO é lembrada: nome digitado é pergunta de dez segundos', async () => {
+      const fixture = comFiltro('fabio');
+      await fixture.whenStable();
+      const outra = montar({ pod_size: 2 }, mesas);
+      await outra.whenStable();
+      expect(outra.componentInstance.busca()).toBe('');
+    });
+
+    it('sem recorte, mostra todas e não anuncia contagem', async () => {
+      const fixture = comFiltro();
+      await fixture.whenStable();
+      expect(fixture.componentInstance.mesasVisiveis().length).toBe(3);
+      expect(fixture.componentInstance.filtrando()).toBe(false);
+    });
+
+    it('a barra não aparece para quem só está assistindo', async () => {
+      const fixture = TestBed.createComponent(EventPairingsComponent);
+      fixture.componentRef.setInput('ev', umEvento({ pod_size: 2 }));
+      fixture.componentRef.setInput('isOwner', false);
+      fixture.componentRef.setInput('souJuiz', false);
+      fixture.componentRef.setInput('current', { round: umaRodada(), pairings: mesas });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.mesa-busca')).toBeFalsy();
+      // E as mesas continuam todas na tela para ele.
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(3);
+    });
+  });
+
+  it('o juiz também lança resultado, mas não troca assentos', async () => {
+    const fixture = TestBed.createComponent(EventPairingsComponent);
+    fixture.componentRef.setInput('ev', umEvento({ pod_size: 2 }));
+    fixture.componentRef.setInput('isOwner', false);
+    fixture.componentRef.setInput('souJuiz', true);
+    fixture.componentRef.setInput('current', { round: umaRodada(), pairings: [umaMesa()] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+    const i18n = TestBed.inject(I18nService);
+
+    expect(fixture.componentInstance.podeLancar()).toBe(true);
+    const botoes = [...html.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(botoes).toContain(i18n.t('pairings.setResult'));
+    // Trocar assentos e desfazer rodada continuam sendo condução do torneio.
+    expect(botoes).not.toContain(i18n.t('pairings.swap'));
+    expect(botoes).not.toContain(i18n.t('pairings.undo'));
+  });
 });

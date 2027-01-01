@@ -1,10 +1,32 @@
 @if (roundsGrouped().length === 0) {
   <p class="empty">{{ i18n.t('pairings.noRounds') }}</p>
 } @else {
+  <!-- Sete rodadas de cinquenta mesas são mil linhas: recolher é o que deixa a
+       aba servir para conferir uma rodada específica. -->
+  @if (roundsGrouped().length > 1) {
+    <div class="rodadas-controle">
+      <button class="rc-btn" (click)="alternarTodas()">
+        {{ i18n.t(tudoRecolhido() ? 'results.expandAll' : 'results.collapseAll') }}
+      </button>
+    </div>
+  }
   @for (round of roundsGrouped(); track round.id) {
     <div class="round-section">
       <div class="round-header">
-        <h3 class="round-title">{{ roundLabel(round) }}</h3>
+        <button
+          class="round-toggle"
+          (click)="alternarRodada(round.id)"
+          [attr.aria-expanded]="!estaRecolhida(round.id)"
+          [title]="i18n.t(estaRecolhida(round.id) ? 'results.expand' : 'results.collapse')"
+        >
+          <span class="rt-seta" [class.recolhida]="estaRecolhida(round.id)">▾</span>
+          <h3 class="round-title">{{ roundLabel(round) }}</h3>
+        </button>
+        @if (estaRecolhida(round.id)) {
+          <span class="rt-resumo">{{
+            i18n.t('results.tablesCount', { n: round.pairings.length })
+          }}</span>
+        }
         <span
           class="round-status-badge"
           [class]="round.status !== 'completed' ? 'status-open' : 'status-done'"
@@ -37,220 +59,53 @@
           </div>
         }
       </div>
-      @if (isPodMode()) {
-        <!-- POD VIEW -->
-        <div class="pods-grid">
-          @for (p of round.pairings; track p.id) {
-            <div class="pod-card card">
-              <div class="pod-header">
-                <span class="pod-label">{{ i18n.t('pairings.pod') }} {{ p.table_number }}</span>
-                @if (
-                  !p.result &&
-                  isOwner() &&
-                  !(swapMode() && round.round_number === ev()!.current_round)
-                ) {
-                  <button
-                    class="btn btn-ghost"
-                    style="font-size: 11px; padding: 3px 8px"
-                    (click)="openResultModal(p)"
-                  >
-                    {{ i18n.t('pairings.setResult') }}
-                  </button>
-                }
-                @if (p.result) {
-                  <span class="pod-header-actions">
-                    <span
-                      class="result-pill"
-                      [class]="
-                        p.result === 'bye'
-                          ? 'pill-bye'
-                          : p.result_status === 'pending'
-                            ? 'pill-pending'
-                            : 'pill-done'
-                      "
+      @if (!estaRecolhida(round.id)) {
+        @if (isPodMode()) {
+          <!-- POD VIEW -->
+          <div class="pods-grid">
+            @for (p of round.pairings; track p.id) {
+              <div class="pod-card card">
+                <div class="pod-header">
+                  <span class="pod-label">{{ i18n.t('pairings.pod') }} {{ p.table_number }}</span>
+                  @if (
+                    !p.result &&
+                    isOwner() &&
+                    !(swapMode() && round.round_number === ev()!.current_round)
+                  ) {
+                    <button
+                      class="btn btn-ghost"
+                      style="font-size: 11px; padding: 3px 8px"
+                      (click)="openResultModal(p)"
                     >
-                      {{
-                        p.result === 'bye'
-                          ? 'BYE'
-                          : p.result === 'draw'
-                            ? 'DRAW'
-                            : p.result_status === 'pending'
-                              ? 'Pending'
-                              : 'Done'
-                      }}
-                    </span>
-                    @if (isOwner() && p.result_status === 'pending') {
-                      <button
-                        class="btn btn-primary"
-                        style="font-size: 11px; padding: 3px 8px"
-                        (click)="approveResult(p.id)"
-                      >
-                        {{ i18n.t('pairings.approve') }}
-                      </button>
-                    }
-                    @if (canEditResult(p, round)) {
-                      <button
-                        class="edit-result-btn"
-                        (click)="openResultModal(p)"
-                        [title]="i18n.t('pairings.editResult')"
-                      >
-                        <svg
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                        >
-                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                        </svg>
-                      </button>
-                    }
-                  </span>
-                }
-              </div>
-              <div class="pod-players">
-                @for (player of podPlayers(p); track player.id) {
-                  <div
-                    class="pod-player"
-                    [class]="'pr-' + (podPlayerResult(p, player.slot) ?? 'pending')"
-                  >
-                    <span class="pod-seat">{{ $index + 1 }}</span>
-                    <span class="pod-name"
-                      >{{ player.name }}<app-badge-strip [badges]="badgesOf(player.id)"
-                    /></span>
-                    @if (p.result && (p.result_status === 'confirmed' || isOwner())) {
+                      {{ i18n.t('pairings.setResult') }}
+                    </button>
+                  }
+                  @if (p.result) {
+                    <span class="pod-header-actions">
                       <span
-                        class="pod-result-badge"
-                        [class]="'prb-' + podPlayerResult(p, player.slot)"
+                        class="result-pill"
+                        [class]="
+                          p.result === 'bye'
+                            ? 'pill-bye'
+                            : p.result_status === 'pending'
+                              ? 'pill-pending'
+                              : 'pill-done'
+                        "
                       >
                         {{
-                          podPlayerResult(p, player.slot) === 'win'
-                            ? 'WIN'
-                            : podPlayerResult(p, player.slot) === 'draw'
+                          p.result === 'bye'
+                            ? 'BYE'
+                            : p.result === 'draw'
                               ? 'DRAW'
-                              : podPlayerResult(p, player.slot) === 'bye'
-                                ? 'BYE'
-                                : 'LOSS'
+                              : p.result_status === 'pending'
+                                ? 'Pending'
+                                : 'Done'
                         }}
                       </span>
-                    } @else if (p.result) {
-                      <span class="pod-result-badge prb-pending">{{
-                        i18n.t('pairings.pending')
-                      }}</span>
-                    } @else if (
-                      isOwner() && swapMode() && round.round_number === ev()!.current_round
-                    ) {
-                      <button
-                        class="swap-select-btn"
-                        [class.selected]="swapSelected() === player.id"
-                        (click)="selectForSwap(player.id)"
-                        [title]="i18n.t('pairings.selectSwap')"
-                      >
-                        ↺
-                      </button>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-          }
-        </div>
-      } @else {
-        <!-- 1v1 VIEW -->
-        <div class="pairings-table card">
-          <table>
-            <thead>
-              <tr>
-                <th class="col-table">{{ i18n.t('pairings.table') }}</th>
-                <th>{{ i18n.t('pairings.player1') }}</th>
-                <th class="col-vs"></th>
-                <th>{{ i18n.t('pairings.player2') }}</th>
-                <th>{{ i18n.t('pairings.result') }}</th>
-                @if (isOwner()) {
-                  <th></th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (p of round.pairings; track p.id) {
-                <tr>
-                  <td class="col-table table-num">{{ p.table_number }}</td>
-                  <td class="player-col">
-                    {{ p.p1_name }}
-                    <app-badge-strip [badges]="badgesOf(p.player1_id)" />
-                    @if (
-                      !p.result &&
-                      isOwner() &&
-                      swapMode() &&
-                      round.round_number === ev()!.current_round
-                    ) {
-                      <button
-                        class="swap-select-btn"
-                        [class.selected]="swapSelected() === p.player1_id"
-                        (click)="selectForSwap(p.player1_id)"
-                        [title]="i18n.t('pairings.selectSwap')"
-                      >
-                        ↺
-                      </button>
-                    }
-                  </td>
-                  <td class="col-vs vs">vs</td>
-                  <td class="player-col">
-                    {{ p.p2_name || i18n.t('common.bye') }}
-                    <app-badge-strip [badges]="badgesOf(p.player2_id)" />
-                    @if (
-                      !p.result &&
-                      isOwner() &&
-                      swapMode() &&
-                      round.round_number === ev()!.current_round &&
-                      p.player2_id
-                    ) {
-                      <button
-                        class="swap-select-btn"
-                        [class.selected]="swapSelected() === p.player2_id"
-                        (click)="selectForSwap(p.player2_id)"
-                        [title]="i18n.t('pairings.selectSwap')"
-                      >
-                        ↺
-                      </button>
-                    }
-                  </td>
-                  <td>
-                    <span
-                      class="result-pill"
-                      [class]="
-                        !p.result
-                          ? 'pill-pending'
-                          : p.result_status === 'pending'
-                            ? 'pill-pending'
-                            : 'pill-done'
-                      "
-                    >
-                      {{ resultLabel(p) }}
-                    </span>
-                    @if (gameScoreLabel(p)) {
-                      <span class="game-score-badge">{{ gameScoreLabel(p) }}</span>
-                    }
-                  </td>
-                  @if (isOwner()) {
-                    <td>
-                      @if (
-                        !p.result && !(swapMode() && round.round_number === ev()!.current_round)
-                      ) {
-                        <button
-                          class="btn btn-ghost"
-                          style="font-size: 12px; padding: 4px 8px"
-                          (click)="openResultModal(p)"
-                        >
-                          {{ i18n.t('pairings.setResult') }}
-                        </button>
-                      }
-                      @if (p.result_status === 'pending') {
+                      @if (isOwner() && p.result_status === 'pending') {
                         <button
                           class="btn btn-primary"
-                          style="font-size: 11px; padding: 2px 6px"
+                          style="font-size: 11px; padding: 3px 8px"
                           (click)="approveResult(p.id)"
                         >
                           {{ i18n.t('pairings.approve') }}
@@ -275,13 +130,184 @@
                           </svg>
                         </button>
                       }
-                    </td>
+                    </span>
+                  }
+                </div>
+                <div class="pod-players">
+                  @for (player of podPlayers(p); track player.id) {
+                    <div
+                      class="pod-player"
+                      [class]="'pr-' + (podPlayerResult(p, player.slot) ?? 'pending')"
+                    >
+                      <span class="pod-seat">{{ $index + 1 }}</span>
+                      <span class="pod-name"
+                        >{{ player.name }}<app-badge-strip [badges]="badgesOf(player.id)"
+                      /></span>
+                      @if (p.result && (p.result_status === 'confirmed' || isOwner())) {
+                        <span
+                          class="pod-result-badge"
+                          [class]="'prb-' + podPlayerResult(p, player.slot)"
+                        >
+                          {{
+                            podPlayerResult(p, player.slot) === 'win'
+                              ? 'WIN'
+                              : podPlayerResult(p, player.slot) === 'draw'
+                                ? 'DRAW'
+                                : podPlayerResult(p, player.slot) === 'bye'
+                                  ? 'BYE'
+                                  : 'LOSS'
+                          }}
+                        </span>
+                      } @else if (p.result) {
+                        <span class="pod-result-badge prb-pending">{{
+                          i18n.t('pairings.pending')
+                        }}</span>
+                      } @else if (
+                        isOwner() && swapMode() && round.round_number === ev()!.current_round
+                      ) {
+                        <button
+                          class="swap-select-btn"
+                          [class.selected]="swapSelected() === player.id"
+                          (click)="selectForSwap(player.id)"
+                          [title]="i18n.t('pairings.selectSwap')"
+                        >
+                          ↺
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <!-- 1v1 VIEW -->
+          <div class="pairings-table card">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-table">{{ i18n.t('pairings.table') }}</th>
+                  <th>{{ i18n.t('pairings.player1') }}</th>
+                  <th class="col-vs"></th>
+                  <th>{{ i18n.t('pairings.player2') }}</th>
+                  <th>{{ i18n.t('pairings.result') }}</th>
+                  @if (isOwner()) {
+                    <th></th>
                   }
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                @for (p of round.pairings; track p.id) {
+                  <tr>
+                    <td class="col-table table-num">{{ p.table_number }}</td>
+                    <td class="player-col">
+                      {{ p.p1_name }}
+                      <app-badge-strip [badges]="badgesOf(p.player1_id)" />
+                      @if (
+                        !p.result &&
+                        isOwner() &&
+                        swapMode() &&
+                        round.round_number === ev()!.current_round
+                      ) {
+                        <button
+                          class="swap-select-btn"
+                          [class.selected]="swapSelected() === p.player1_id"
+                          (click)="selectForSwap(p.player1_id)"
+                          [title]="i18n.t('pairings.selectSwap')"
+                        >
+                          ↺
+                        </button>
+                      }
+                    </td>
+                    <td class="col-vs vs">vs</td>
+                    <td class="player-col">
+                      {{ p.p2_name || i18n.t('common.bye') }}
+                      <app-badge-strip [badges]="badgesOf(p.player2_id)" />
+                      @if (
+                        !p.result &&
+                        isOwner() &&
+                        swapMode() &&
+                        round.round_number === ev()!.current_round &&
+                        p.player2_id
+                      ) {
+                        <button
+                          class="swap-select-btn"
+                          [class.selected]="swapSelected() === p.player2_id"
+                          (click)="selectForSwap(p.player2_id)"
+                          [title]="i18n.t('pairings.selectSwap')"
+                        >
+                          ↺
+                        </button>
+                      }
+                    </td>
+                    <td>
+                      <span
+                        class="result-pill"
+                        [class]="
+                          !p.result
+                            ? 'pill-pending'
+                            : p.result_status === 'pending'
+                              ? 'pill-pending'
+                              : 'pill-done'
+                        "
+                      >
+                        {{ resultLabel(p) }}
+                      </span>
+                      @if (gameScoreLabel(p)) {
+                        <span class="game-score-badge">{{ gameScoreLabel(p) }}</span>
+                      }
+                    </td>
+                    @if (isOwner()) {
+                      <td>
+                        @if (
+                          !p.result && !(swapMode() && round.round_number === ev()!.current_round)
+                        ) {
+                          <button
+                            class="btn btn-ghost"
+                            style="font-size: 12px; padding: 4px 8px"
+                            (click)="openResultModal(p)"
+                          >
+                            {{ i18n.t('pairings.setResult') }}
+                          </button>
+                        }
+                        @if (p.result_status === 'pending') {
+                          <button
+                            class="btn btn-primary"
+                            style="font-size: 11px; padding: 2px 6px"
+                            (click)="approveResult(p.id)"
+                          >
+                            {{ i18n.t('pairings.approve') }}
+                          </button>
+                        }
+                        @if (canEditResult(p, round)) {
+                          <button
+                            class="edit-result-btn"
+                            (click)="openResultModal(p)"
+                            [title]="i18n.t('pairings.editResult')"
+                          >
+                            <svg
+                              width="13"
+                              height="13"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                            >
+                              <path
+                                d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
+                              />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                          </button>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       }
     </div>
   }

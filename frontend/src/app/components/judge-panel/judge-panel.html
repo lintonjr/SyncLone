@@ -1,0 +1,112 @@
+<div class="judge-bar">
+  <span class="jb-tag">{{ i18n.t('judge.section') }}</span>
+
+  @if (pairing().judge_name; as nomeDoJuiz) {
+    <span class="jb-who">{{ i18n.t('judge.at', { nome: nomeDoJuiz }) }}</span>
+  }
+  @if (extraMinutos()) {
+    <span class="jb-extra">{{ i18n.t('judge.extraNote', { n: extraMinutos() }) }}</span>
+  }
+  @if (assinatura()?.result_by_name; as quem) {
+    <span class="jb-sig">{{ assinatura()!.result_by_role }} · {{ quem }}</span>
+  }
+
+  <span class="jb-acoes">
+    @if (minhaMesa()) {
+      <button type="button" class="jb-btn" (click)="soltar.emit()">
+        {{ i18n.t('judge.release') }}
+      </button>
+    } @else {
+      <button type="button" class="jb-btn" (click)="assumir.emit()">
+        {{ i18n.t('judge.take') }}
+      </button>
+    }
+
+    <span class="jb-tempo">
+      <input
+        type="number"
+        min="0"
+        max="30"
+        class="jb-min"
+        [value]="minutos()"
+        (input)="minutos.set(+$any($event.target).value)"
+        [attr.aria-label]="i18n.t('judge.extraTime')"
+      />
+      <button
+        type="button"
+        class="jb-btn"
+        (click)="lancarTempo()"
+        [title]="i18n.t('judge.extraReplaces')"
+      >
+        {{ i18n.t('judge.extraTime') }}
+      </button>
+    </span>
+
+    <button type="button" class="jb-btn jb-pen" (click)="abrirPenalidade()">
+      {{ i18n.t('judge.penalty') }}
+    </button>
+  </span>
+</div>
+
+@if (abrindoPenalidade()) {
+  <form class="jb-form" (submit)="$event.preventDefault(); aplicar()">
+    <label class="jb-campo">
+      <span>{{ i18n.t('judge.penaltyPlayer') }}</span>
+      <select
+        class="jb-select"
+        [value]="jogador()"
+        (change)="jogador.set($any($event.target).value)"
+      >
+        @for (s of sentados(); track s.id) {
+          <option [value]="s.id">{{ s.name }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="jb-campo">
+      <span>{{ i18n.t('judge.penaltyType') }}</span>
+      <select class="jb-select" [value]="tipo()" (change)="tipo.set($any($event.target).value)">
+        @for (t of tipos(); track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="jb-campo jb-wide">
+      <span>{{ i18n.t('judge.penaltyNote') }}</span>
+      <textarea
+        class="jb-texto"
+        rows="2"
+        maxlength="500"
+        [placeholder]="i18n.t('judge.penaltyNotePlaceholder')"
+        [value]="descricao()"
+        (input)="descricao.set($any($event.target).value)"
+      ></textarea>
+    </label>
+
+    <div class="jb-form-acoes">
+      <button type="button" class="jb-btn" (click)="fecharPenalidade()">
+        {{ i18n.t('judge.penaltyCancel') }}
+      </button>
+      <button type="submit" class="jb-btn jb-ok" [disabled]="!podeAplicar()">
+        {{ i18n.t('judge.penaltyApply') }}
+      </button>
+    </div>
+  </form>
+}
+
+@if (penalidadesDaMesa().length) {
+  <ul class="jb-lista">
+    @for (p of penalidadesDaMesa(); track p.id) {
+      <li class="jb-item" [class.revogada]="p.revoked_at">
+        <strong>{{ p.tipo }}</strong>
+        <span class="jb-item-quem">{{ p.player_name }}</span>
+        <span class="jb-item-nota">{{ p.descricao }}</span>
+        <span class="jb-item-juiz">{{ i18n.t('judge.byJudge', { nome: p.judge_name }) }}</span>
+        @if (p.revoked_at) {
+          <span class="jb-item-rev">{{ i18n.t('judge.revoked') }}</span>
+        }
+      </li>
+    }
+  </ul>
+}

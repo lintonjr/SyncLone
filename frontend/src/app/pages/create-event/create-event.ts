@@ -13,10 +13,13 @@ import {
   paraPartes,
   rotuloDoFuso,
 } from '../../lib/fuso';
+import { JudgeSearchComponent } from '../../components/judge-search/judge-search';
+import { ArbitragemService, JuizCandidato } from '../../services/arbitragem';
+import { forkJoin, of } from 'rxjs';
 
 @Component({
   selector: 'app-create-event',
-  imports: [CommonModule],
+  imports: [CommonModule, JudgeSearchComponent],
   templateUrl: './create-event.html',
   styleUrl: './create-event.scss',
 })
@@ -24,6 +27,7 @@ export class CreateEventComponent implements OnInit {
   i18n = inject(I18nService);
   id = input<string>('');
   private eventSvc = inject(EventService);
+  private arbSvc = inject(ArbitragemService);
   private leagueSvc = inject(LeagueService);
   private auth = inject(AuthService);
   private router = inject(Router);
@@ -192,6 +196,27 @@ export class CreateEventComponent implements OnInit {
     reader.readAsDataURL(file);
   }
 
+  /**
+   * Juízes escolhidos antes de o torneio existir.
+   *
+   * Ficam aqui até haver um id: a criação é multipart e não leva lista, então a
+   * escala sai em chamadas próprias logo depois — o mesmo caminho que a tela do
+   * torneio já usa. Se uma delas falhar, o evento continua criado e a pessoa
+   * escala pela tela do torneio; perder o evento inteiro por causa de um juiz
+   * seria pior.
+   */
+  juizes = signal<JuizCandidato[]>([]);
+  escalados = computed(() => this.juizes().map((j) => j.id));
+
+  adicionarJuiz(c: JuizCandidato) {
+    if (this.juizes().some((j) => j.id === c.id)) return;
+    this.juizes.update((lista) => [...lista, c]);
+  }
+
+  tirarJuiz(id: string) {
+    this.juizes.update((lista) => lista.filter((j) => j.id !== id));
+  }
+
   submit() {
     if (!this.name() || !this.game() || !this.date()) {
       this.error.set('Name, game and date are required');
@@ -237,8 +262,19 @@ export class CreateEventComponent implements OnInit {
 
     request.subscribe({
       next: (ev: any) => {
-        this.loading.set(false);
-        this.router.navigate(['/event', ev.id]);
+        const escala = this.juizes().map((j) => this.arbSvc.escalar(ev.id, j.id));
+        // Só espera a escala para não abrir o torneio antes de ela aparecer na
+        // tela; o erro de uma escalação não derruba o evento recém-criado.
+        forkJoin(escala.length ? escala : [of(null)]).subscribe({
+          next: () => {
+            this.loading.set(false);
+            this.router.navigate(['/event', ev.id]);
+          },
+          error: () => {
+            this.loading.set(false);
+            this.router.navigate(['/event', ev.id]);
+          },
+        });
       },
       error: (err: any) => {
         this.error.set(mensagemDeErro(this.i18n, err));

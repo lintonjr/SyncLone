@@ -7,6 +7,7 @@ const { HttpError, asyncHandler } = require('../lib/http');
 const { computeStandings } = require('../services/standings');
 const { notifyUsers, adminUserIds } = require('../services/notify');
 const { podePedirParaOrganizar } = require('../lib/roles');
+const requireOrganizer = require('../middleware/requireOrganizer');
 const { instanteDaTroca } = require('../lib/contas');
 const validate = require('../middleware/validate');
 const schemas = require('../schemas');
@@ -175,6 +176,43 @@ router.put('/me/password', auth, validate(schemas.changePassword), asyncHandler(
     { expiresIn: jwtExpiresIn() }
   );
   res.json({ ok: true, token });
+}));
+
+/**
+ * Procurar juiz para escalar num torneio: nome ou e-mail, conforme se digita.
+ *
+ * Três cercas, porque esta é a primeira rota que deixa alguém consultar contas
+ * de outras pessoas por pedaço de nome:
+ *
+ * 1. Só devolve quem tem a credencial de juiz. Sem ela, a rota seria um
+ *    listador da base inteira para qualquer organizador.
+ * 2. Só quem organiza (ou admin) pergunta — é quem escala.
+ * 3. Mínimo de dois caracteres e teto de oito resultados: "a" não varre a base,
+ *    e quem busca precisa saber a quem está escalando.
+ *
+ * O e-mail acompanha porque dois juízes podem se chamar "João" e quem escala
+ * precisa acertar a pessoa; é o mesmo dado que a escolha por e-mail exato já
+ * exigia saber de cor.
+ */
+const limiteBuscaJuiz = limitador({
+  janelaMs: 5 * 60 * 1000,
+  teto: 120,
+  chave: (req) => ipKeyGenerator(req.ip),
+  mensagem: 'Too many searches. Please wait a few minutes and try again.',
+});
+
+router.get('/juizes', auth, requireOrganizer, limiteBuscaJuiz, asyncHandler(async (req, res) => {
+  const busca = (req.query.q ?? '').trim();
+  if (busca.length < 2) return res.json([]);
+  const alvo = `%${busca}%`;
+  res.json(
+    await db.query(
+      `SELECT id, display_name, email FROM users
+       WHERE juiz = 1 AND status = 'ativa' AND (display_name LIKE ? OR email LIKE ?)
+       ORDER BY display_name LIMIT 8`,
+      [alvo, alvo]
+    )
+  );
 }));
 
 /**

@@ -30,6 +30,8 @@ export interface UserRow {
   role: 'player' | 'organizer' | 'admin';
   /** Permissão de avaliar coleção; independe do papel. */
   avaliador?: number;
+  /** Credencial de juiz: faz a pessoa aparecer na busca de quem escala arbitragem. */
+  juiz?: number;
   status: EstadoDaConta;
   created_at: string;
   events_played: number;
@@ -55,7 +57,7 @@ export interface UserLeague {
 
 /** Uma linha do histórico da conta: papel, nome, e-mail, senha, estado, visibilidade. */
 export interface RoleChange {
-  acao: 'papel' | 'nome' | 'email' | 'senha' | 'status' | 'visibilidade' | 'avaliador';
+  acao: 'papel' | 'nome' | 'email' | 'senha' | 'status' | 'visibilidade' | 'avaliador' | 'juiz';
   de: string | null;
   para: string | null;
   motivo: string | null;
@@ -162,6 +164,20 @@ export class AdminService {
   marcarAvaliador(id: string, avaliador: boolean, reason = '') {
     return this.http.post<{ id: string; avaliador: number }>(`${this.API}/users/${id}/avaliador`, {
       avaliador,
+      reason,
+    });
+  }
+
+  /**
+   * Liga e desliga a credencial de juiz.
+   *
+   * Credencial, não escala: sozinha não dá acesso a torneio nenhum — ela só faz
+   * a pessoa aparecer na busca de quem organiza. Quem arbitra o quê é decidido
+   * evento a evento.
+   */
+  marcarJuiz(id: string, juiz: boolean, reason = '') {
+    return this.http.post<{ id: string; juiz: number }>(`${this.API}/users/${id}/juiz`, {
+      juiz,
       reason,
     });
   }

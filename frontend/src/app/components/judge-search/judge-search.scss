@@ -1,0 +1,75 @@
+.judge-search {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.js-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.js-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.js-item {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+  &:hover:not(:disabled),
+  &.escolhido {
+    background: var(--surface2);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.js-nome {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.js-email {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.js-ja {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.js-msg {
+  margin: 0;
+  padding: 8px 2px;
+  font-size: 13px;
+  color: var(--text-muted);
+}

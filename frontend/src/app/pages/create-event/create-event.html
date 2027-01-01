@@ -315,6 +315,31 @@
       >
     </div>
 
+    <!-- A arbitragem já na montagem do torneio: quem monta a escala no sábado de
+         manhã não precisa abrir o evento depois só para isto. -->
+    <div class="form-group">
+      <label class="form-label">{{ i18n.t('judge.title') }}</label>
+      <p class="form-hint">{{ i18n.t('judge.hint') }}</p>
+      @if (juizes().length) {
+        <ul class="juiz-escala">
+          @for (j of juizes(); track j.id) {
+            <li class="juiz-chip">
+              <span>{{ j.display_name }}</span>
+              <button
+                type="button"
+                class="juiz-x"
+                (click)="tirarJuiz(j.id)"
+                [title]="i18n.t('judge.remove')"
+              >
+                ×
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <app-judge-search [jaEscalados]="escalados()" (escolhido)="adicionarJuiz($event)" />
+    </div>
+
     <button class="btn btn-primary" (click)="submit()" [disabled]="loading()">
       @if (loading()) {
         <span class="spinner-sm"></span>

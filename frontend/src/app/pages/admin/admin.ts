@@ -169,6 +169,23 @@ export class AdminComponent implements OnInit {
     });
   }
 
+  /** A credencial de juiz, ao lado da de avaliador e pelo mesmo caminho. */
+  alternarJuiz() {
+    const f = this.ficha();
+    if (!f) return;
+    this.decidindo.set(f.id);
+    this.svc.marcarJuiz(f.id, !f.juiz).subscribe({
+      next: () => {
+        this.decidindo.set(null);
+        this.recarregarFicha(f.id);
+      },
+      error: (err) => {
+        this.error.set(mensagemDeErro(this.i18n, err));
+        this.decidindo.set(null);
+      },
+    });
+  }
+
   alternarVisibilidade() {
     const f = this.ficha();
     if (!f) return;

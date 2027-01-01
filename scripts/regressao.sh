@@ -1062,5 +1062,87 @@ chk "um aviso de torneio encerrado, nao dois" \
   "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
      "SELECT COUNT(*) FROM notifications WHERE user_id='$XID' AND code='notif.eventFinished';" 2>/dev/null | tr -d '\r')" "1"
 
+sec "28. Arbitragem: credencial, escala e as tres autoridades"
+# Admin proprio: $AT ja foi reaproveitado por outra secao e hoje e o avaliador.
+ADE="arbadm$S@t.local"; ADT=$(mkadmin "$ADE" "Admin Arbitragem")
+JE="juiz$S@t.local"; reg "Juiz Reg" "$JE"; JT=$(tok "$JE")
+JID=$(body $API/users/me -H "Authorization: Bearer $JT" | jqp 'd["id"]')
+NE="naojuiz$S@t.local"; reg "Nao Juiz" "$NE"; NT=$(tok "$NE")
+NID=$(body $API/users/me -H "Authorization: Bearer $NT" | jqp 'd["id"]')
+
+EJ=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Arbitragem $S" -F "game=Pokémon" -F "date=2026-10-01T19:00:00Z" | jqp 'd["id"]')
+for n in J1 J2; do body -X POST $API/events/$EJ/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"display_name\":\"$n\"}" >/dev/null; done
+body -X POST $API/events/$EJ/rounds -H "Authorization: Bearer $OT" >/dev/null
+MESA=$(body $API/events/$EJ | jqp 'd["pairings"][0]["id"]')
+P1=$(body $API/events/$EJ | jqp 'd["pairings"][0]["player1_id"]')
+
+chk "sem credencial, nao da para escalar -> 400" "$(body -X POST $API/events/$EJ/judges -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"user_id\":\"$JID\"}" | jqp 'd["code"]')" "api.notAJudge"
+chk "organizador nao credencia juiz -> 403" "$(code -X POST $API/admin/users/$JID/juiz -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"juiz":true}')" "403"
+chk "admin credencia -> 200" "$(body -X POST $API/admin/users/$JID/juiz -H "Authorization: Bearer $ADT" -H 'Content-Type: application/json' -d '{"juiz":true}' | jqp 'd["juiz"]')" "1"
+chk "a busca so acha quem tem credencial" "$(body "$API/users/juizes?q=Juiz%20Reg" -H "Authorization: Bearer $OT" | jqp 'len([u for u in d if u["id"]=="'"$JID"'"])')" "1"
+chk "e nao acha quem nao tem" "$(body "$API/users/juizes?q=Nao%20Juiz" -H "Authorization: Bearer $OT" | jqp 'len(d)')" "0"
+chk "uma letra nao varre a base" "$(body "$API/users/juizes?q=J" -H "Authorization: Bearer $OT" | jqp 'len(d)')" "0"
+chk "jogador comum nao busca juiz -> 403" "$(code "$API/users/juizes?q=Juiz" -H "Authorization: Bearer $NT")" "403"
+chk "organizador escala -> 201" "$(code -X POST $API/events/$EJ/judges -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"user_id\":\"$JID\"}")" "201"
+chk "escalar duas vezes -> 409" "$(body -X POST $API/events/$EJ/judges -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"user_id\":\"$JID\"}" | jqp 'd["code"]')" "api.judgeAlready"
+chk "o juiz aparece no evento, sem e-mail" "$(body $API/events/$EJ | jqp '[sorted(j.keys()) for j in d["judges"]]')" "[['display_name', 'user_id']]"
+
+chk "juiz assume a mesa -> 200" "$(code -X POST $API/events/$EJ/pairings/$MESA/judge -H "Authorization: Bearer $JT")" "200"
+chk "jogador comum nao assume -> 403" "$(code -X POST $API/events/$EJ/pairings/$MESA/judge -H "Authorization: Bearer $NT")" "403"
+chk "o jogador ve quem cuida da mesa" "$(body $API/events/$EJ | jqp 'd["pairings"][0]["judge_name"]')" "Juiz Reg"
+chk "tempo extra -> 200" "$(body -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":5}' | jqp 'd["extra_minutes"]')" "5"
+# Substitui, nao soma: quem pos 13 por engano digita 5 e acabou, em vez de ter
+# que calcular a diferenca com a mesa esperando.
+chk "tempo extra substitui o anterior" "$(body -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":13}' | jqp 'd["extra_minutes"]')" "13"
+chk "corrigir para menos funciona" "$(body -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":5}' | jqp 'd["extra_minutes"]')" "5"
+chk "zero apaga a anotacao" "$(body -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":0}' | jqp '(d["extra_minutes"], d["extra_at"])')" "(0, None)"
+chk "e o tempo volta quando relancado" "$(body -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":5}' | jqp 'd["extra_minutes"]')" "5"
+chk "tempo extra absurdo -> 400" "$(code -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":90}')" "400"
+chk "o cronometro da rodada nao foi tocado" "$(body $API/events/$EJ | jqp 'd["rounds"][0]["timer_started_at"]')" "None"
+chk "extensao nao vaza na rota publica" "$(body $API/events/$EJ | jqp '"extra_minutes" in d["pairings"][0]')" "False"
+
+chk "penalidade sem relato -> 400" "$(code -X POST $API/events/$EJ/penalties -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d "{\"event_player_id\":\"$P1\",\"tipo\":\"Warning\"}")" "400"
+chk "penalidade de outro jogo -> 400" "$(body -X POST $API/events/$EJ/penalties -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d "{\"event_player_id\":\"$P1\",\"tipo\":\"Inventada\",\"descricao\":\"teste\"}" | jqp 'd["code"]')" "api.invalidPenalty"
+chk "Quad Prize vale em Pokemon -> 201" "$(code -X POST $API/events/$EJ/penalties -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d "{\"event_player_id\":\"$P1\",\"tipo\":\"Quad Prize\",\"descricao\":\"Deck list errada na mesa 1\",\"pairing_id\":\"$MESA\"}")" "201"
+PEN=$(body $API/events/$EJ/judging -H "Authorization: Bearer $JT" | jqp 'd["penalties"][0]["id"]')
+chk "o relato fica com o juiz e a rodada" "$(body $API/events/$EJ/judging -H "Authorization: Bearer $JT" | jqp '(d["penalties"][0]["judge_name"], d["penalties"][0]["round_number"])')" "('Juiz Reg', 1)"
+chk "o jogador penalizado nao ve o registro -> 403" "$(code $API/events/$EJ/judging -H "Authorization: Bearer $NT")" "403"
+chk "nem sem login -> 401" "$(code $API/events/$EJ/judging)" "401"
+chk "quem organiza ve o registro" "$(body $API/events/$EJ/judging -H "Authorization: Bearer $OT" | jqp 'len(d["penalties"])')" "1"
+chk "nada de penalidade na rota publica" "$(body $API/events/$EJ | jqp '"penalt" in json.dumps(d).lower()')" "False"
+chk "revogar -> 200" "$(code -X POST $API/events/$EJ/penalties/$PEN/revoke -H "Authorization: Bearer $JT")" "200"
+chk "revogar duas vezes -> 409" "$(body -X POST $API/events/$EJ/penalties/$PEN/revoke -H "Authorization: Bearer $JT" | jqp 'd["code"]')" "api.penaltyAlreadyRevoked"
+chk "a linha revogada continua la" "$(body $API/events/$EJ/judging -H "Authorization: Bearer $JT" | jqp 'len(d["penalties"])')" "1"
+
+# As tres autoridades do lancamento, que e a rota mais sensivel do sistema.
+chk "o juiz lanca resultado" "$(body -X PUT $API/events/$EJ/pairings/$MESA -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"result":"player1"}' | jqp 'd["result_status"]')" "confirmed"
+chk "e fica assinado como juiz" "$(body $API/events/$EJ/judging -H "Authorization: Bearer $JT" | jqp '[(t["result_by_name"], t["result_by_role"]) for t in d["tables"] if t["pairing_id"]=="'"$MESA"'"]')" "[('Juiz Reg', 'juiz')]"
+chk "jogador de fora nao lanca -> 403" "$(code -X PUT $API/events/$EJ/pairings/$MESA -H "Authorization: Bearer $NT" -H 'Content-Type: application/json' -d '{"result":"player2"}')" "403"
+chk "o organizador corrige, e a assinatura troca" "$(body -X PUT $API/events/$EJ/pairings/$MESA -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"result":"player2"}' >/dev/null; body $API/events/$EJ/judging -H "Authorization: Bearer $OT" | jqp '[t["result_by_role"] for t in d["tables"] if t["pairing_id"]=="'"$MESA"'"]')" "['organizador']"
+chk "quem lancou nao vaza na rota publica" "$(body $API/events/$EJ | jqp '"result_by" in d["pairings"][0]')" "False"
+
+# Aprovar o que o jogador reportou e lancar sao o mesmo ato, com origem
+# diferente: quem tem autoridade sobre o resultado faz os dois.
+EJ2=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Arbitragem2 $S" -F "game=Pokémon" -F "date=2026-10-01T19:00:00Z" -F "async_draws=true" | jqp 'd["id"]')
+body -X POST $API/events/$EJ2/judges -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"user_id\":\"$JID\"}" >/dev/null
+body -X POST $API/events/$EJ2/join -H "Authorization: Bearer $NT" >/dev/null
+body -X POST $API/events/$EJ2/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"display_name":"Adversario"}' >/dev/null
+body -X POST $API/events/$EJ2/rounds -H "Authorization: Bearer $OT" >/dev/null
+MESA2=$(body $API/events/$EJ2 | jqp 'd["pairings"][0]["id"]')
+LADO=$(body $API/events/$EJ2 | jqp '"player1" if d["pairings"][0]["p1_name"]=="Nao Juiz" else "player2"')
+chk "o jogador reporta e fica pendente" "$(body -X PUT $API/events/$EJ2/pairings/$MESA2 -H "Authorization: Bearer $NT" -H 'Content-Type: application/json' -d "{\"result\":\"$LADO\"}" | jqp 'd["result_status"]')" "pending"
+chk "o juiz aprova o que o jogador reportou" "$(body -X POST $API/events/$EJ2/pairings/$MESA2/approve -H "Authorization: Bearer $JT" | jqp 'd["result_status"]')" "confirmed"
+chk "e a aprovacao fica assinada pelo juiz" "$(body $API/events/$EJ2/judging -H "Authorization: Bearer $OT" | jqp '[(t["result_by_name"], t["result_by_role"]) for t in d["tables"] if t["pairing_id"]=="'"$MESA2"'"]')" "[('Juiz Reg', 'juiz')]"
+chk "jogador comum nao aprova -> 403" "$(code -X POST $API/events/$EJ2/pairings/$MESA2/approve -H "Authorization: Bearer $NT")" "403"
+
+chk "o juiz sai da escala sozinho -> 200" "$(code -X DELETE $API/events/$EJ/judges/$JID -H "Authorization: Bearer $JT")" "200"
+chk "fora da escala, nao arbitra mais -> 403" "$(code -X POST $API/events/$EJ/pairings/$MESA/extra-time -H "Authorization: Bearer $JT" -H 'Content-Type: application/json' -d '{"minutes":5}')" "403"
+chk "a mesa que ele cuidava ficou sem juiz" "$(body $API/events/$EJ | jqp 'd["pairings"][0]["judge_name"]')" "None"
+chk "mas a penalidade que ele aplicou continua no registro" "$(body $API/events/$EJ/judging -H "Authorization: Bearer $OT" | jqp 'd["penalties"][0]["judge_name"]')" "Juiz Reg"
+chk "e o resultado que ele lancou continua assinado" "$(body $API/events/$EJ/judging -H "Authorization: Bearer $OT" | jqp '[t["result_by_role"] for t in d["tables"] if t["pairing_id"]=="'"$MESA"'"]')" "['organizador']"
+# Endereco que nao existe responde JSON, nao a pagina do Express: sem isto a
+# tela mostra "algo deu errado do nosso lado" para um backend desatualizado.
+chk "rota inexistente -> 404 com codigo" "$(body -X DELETE $API/events/$EJ/arbitros/123 -H "Authorization: Bearer $OT" | jqp 'd["code"]')" "api.endpointNotFound"
+
 printf '\n\033[1mRESULTADO: %d ok / %d falhas\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -387,3 +387,69 @@
   font-size: 12px;
   padding: 4px 12px;
 }
+
+/* ── Recolher rodada ──
+   O cabeçalho inteiro vira o botão: alvo grande, que é o que se quer num
+   salão, com o celular numa mão e a prancheta na outra. */
+.rodadas-controle {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.rc-btn,
+.round-toggle {
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.rc-btn {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  border-radius: 6px;
+
+  &:hover {
+    color: var(--text);
+    background: var(--surface2);
+  }
+}
+
+.round-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  text-align: left;
+
+  .round-title {
+    margin: 0;
+  }
+  &:hover .round-title {
+    color: var(--accent);
+  }
+}
+
+.rt-seta {
+  font-size: 11px;
+  color: var(--text-muted);
+  transition: transform 0.15s;
+
+  &.recolhida {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-seta {
+    transition: none;
+  }
+}
+
+.rt-resumo {
+  font-size: 12px;
+  color: var(--text-muted);
+}

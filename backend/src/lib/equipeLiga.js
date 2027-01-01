@@ -54,6 +54,45 @@ const gerenciaEvento = (papel) => papel !== null;
  */
 const respondePeloEvento = (papel) => papel === 'dono' || papel === 'dono-liga';
 
+/**
+ * Arbitrar: assumir mesa, anotar extensão, aplicar penalidade e lançar resultado.
+ *
+ * `escalado` é estar em `event_judges` DESTE evento — não basta ter a marca de
+ * juiz na conta, que é credencial e não escala.
+ *
+ * Repare que isto NÃO passa por `papelNoEvento`. Se o juiz virasse mais um valor
+ * daquela função, cairia dentro de `gerenciaEvento` (que é `papel !== null`) e
+ * ganharia de graça gerar rodada, mexer no elenco e apagar evento. A permissão
+ * do juiz é curta e mora longe da do organizador de propósito.
+ */
+const julgaMesa = ({ papel, escalado }) => escalado === true || gerenciaEvento(papel);
+
+/**
+ * Com que autoridade esta pessoa lança o resultado desta mesa.
+ *
+ * Organizador e juiz lançam confirmado; jogador lança o próprio resultado e
+ * espera aprovação. O papel sai daqui e é gravado na mesa (`result_by_role`),
+ * porque ele vale no instante do lançamento: quem sair da escala amanhã não pode
+ * transformar retroativamente um resultado de juiz em resultado de jogador.
+ */
+function autoridadeDoLancamento({ papel, escalado }) {
+  if (gerenciaEvento(papel)) return 'organizador';
+  if (escalado) return 'juiz';
+  return 'jogador';
+}
+
+/** Quem lança já confirmado, sem passar pela fila de aprovação. */
+const lancaConfirmado = (autoridade) => autoridade === 'organizador' || autoridade === 'juiz';
+
+/**
+ * Quem enxerga o registro de arbitragem — penalidades, relatos e extensões.
+ *
+ * Decisão do dono: todos os juízes escalados naquele evento e quem gerencia o
+ * evento. O jogador penalizado não vê, e juiz credenciado que não está nesta
+ * escala também não.
+ */
+const veArbitragem = ({ papel, escalado }) => julgaMesa({ papel, escalado });
+
 /** Editar nome e regras da liga, e vincular eventos a ela. */
 const gerenciaLiga = (papel) => papel !== null;
 
@@ -149,8 +188,33 @@ async function idsDoTime(conn, ligaId) {
   return [liga.owner_id, ...time.map((c) => c.user_id)];
 }
 
+/** Está na escala de juízes deste evento? */
+async function ehJuizEscalado(conn, eventoId, usuarioId) {
+  if (!usuarioId) return false;
+  const linha = await conn.get(
+    'SELECT user_id FROM event_judges WHERE event_id = ? AND user_id = ?',
+    [eventoId, usuarioId]
+  );
+  return !!linha;
+}
+
+/** Os juízes escalados, com nome, para a tela e para os avisos. */
+const juizesDoEvento = (conn, eventoId) =>
+  conn.query(
+    `SELECT ej.user_id, u.display_name, u.email, ej.created_at
+     FROM event_judges ej JOIN users u ON u.id = ej.user_id
+     WHERE ej.event_id = ? ORDER BY u.display_name`,
+    [eventoId]
+  );
+
 module.exports = {
   papelNoEvento,
+  julgaMesa,
+  autoridadeDoLancamento,
+  lancaConfirmado,
+  veArbitragem,
+  ehJuizEscalado,
+  juizesDoEvento,
   papelNaLiga,
   gerenciaEvento,
   respondePeloEvento,
