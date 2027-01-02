@@ -24,6 +24,8 @@ export interface LeagueOrganizer {
 export interface LeagueStanding {
   user_id: string;
   display_name: string;
+  /** Estilo do nome concedido pelo administrador. Nulo = nome normal. */
+  nome_estilo?: string | null;
   points: number;
   wins: number;
   losses: number;

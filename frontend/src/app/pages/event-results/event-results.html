@@ -140,7 +140,7 @@
                       [class]="'pr-' + (podPlayerResult(p, player.slot) ?? 'pending')"
                     >
                       <span class="pod-seat">{{ $index + 1 }}</span>
-                      <span class="pod-name"
+                      <span [class]="'pod-name ' + classeDoNome(estiloDe(player.id))"
                         >{{ player.name }}<app-badge-strip [badges]="badgesOf(player.id)"
                       /></span>
                       @if (p.result && (p.result_status === 'confirmed' || isOwner())) {
@@ -201,7 +201,7 @@
                   <tr>
                     <td class="col-table table-num">{{ p.table_number }}</td>
                     <td class="player-col">
-                      {{ p.p1_name }}
+                      <span [class]="classeDoNome(estiloDe(p.player1_id))">{{ p.p1_name }}</span>
                       <app-badge-strip [badges]="badgesOf(p.player1_id)" />
                       @if (
                         !p.result &&
@@ -221,7 +221,9 @@
                     </td>
                     <td class="col-vs vs">vs</td>
                     <td class="player-col">
-                      {{ p.p2_name || i18n.t('common.bye') }}
+                      <span [class]="classeDoNome(estiloDe(p.player2_id))">{{
+                        p.p2_name || i18n.t('common.bye')
+                      }}</span>
                       <app-badge-strip [badges]="badgesOf(p.player2_id)" />
                       @if (
                         !p.result &&

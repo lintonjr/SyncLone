@@ -8,6 +8,7 @@ import { AuthService } from '../../services/auth';
 import { environment } from '../../../environments/environment';
 import { DataEventoPipe } from '../../lib/data-evento.pipe';
 import { agruparDecks, formatarAproveitamento } from '../../lib/retrospecto';
+import { classeDoNome } from '../../lib/estilo-de-nome';
 
 /**
  * Perfil público de um jogador: o que ele jogou e como se saiu.
@@ -25,6 +26,9 @@ import { agruparDecks, formatarAproveitamento } from '../../lib/retrospecto';
 export class PlayerProfileComponent implements OnInit {
   id = input<string>('');
   i18n = inject(I18nService);
+
+  /** A cor do nome de quem recebeu um estilo do administrador. */
+  classeDoNome = classeDoNome;
   private svc = inject(PlayerService);
   private badgeSvc = inject(BadgeService);
   private auth = inject(AuthService);

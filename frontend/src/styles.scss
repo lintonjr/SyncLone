@@ -513,3 +513,102 @@ a {
     gap: 10px;
   }
 }
+
+/* ── Estilo do nome ──
+   A distinção que o administrador concede. A lista é fechada (ver
+   backend/src/lib/estilosDeNome.js) porque cor escolhida à mão some num dos dois
+   temas — e, com cada pessoa num tom próprio, acertar contraste viraria caçada.
+
+   Todo estilo tem **cor sólida por baixo** do gradiente: quando
+   `background-clip: text` não pega — impressão, alto contraste, navegador
+   antigo — o nome continua legível em vez de sumir. */
+/* `!important` aqui não é preguiça, é o ponto: o estilo do nome precisa ganhar
+   de toda cor local — `.player-name` na classificação, `.pod-name` na mesa,
+   `.profile-name` no perfil — e cada uma delas tem especificidade maior que uma
+   classe solta. Medido: sem isto, os estilos sólidos não pintavam nada, e só os
+   de gradiente apareciam, porque aqueles passam por `-webkit-text-fill-color`. */
+[class*='nome-'] {
+  font-weight: 700;
+}
+
+.nome-dourado,
+.nome-prata,
+.nome-bronze,
+.nome-arco-iris {
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent !important;
+}
+
+/* A referência: dourado suave, não o amarelo de alerta. O gradiente anda de
+   canto a canto para o nome ter brilho sem piscar. */
+.nome-dourado {
+  color: #b8860b !important;
+  background-image: linear-gradient(100deg, #b8860b 0%, #f2d07a 45%, #9e7209 100%);
+}
+
+.nome-prata {
+  color: #6b7280 !important;
+  background-image: linear-gradient(100deg, #6b7280 0%, #d8dde6 45%, #5b6472 100%);
+}
+
+.nome-bronze {
+  color: #a05a2c !important;
+  background-image: linear-gradient(100deg, #8c4a20 0%, #d89b6a 45%, #7a3f1b 100%);
+}
+
+/* Sólidas: um tom por cor, escolhido para ler nos dois fundos. */
+.nome-esmeralda {
+  color: #0f9b6c !important;
+}
+.nome-safira {
+  color: #2f6fed !important;
+}
+.nome-rubi {
+  color: #d92d4b !important;
+}
+.nome-ametista {
+  color: #8b5cf6 !important;
+}
+
+.nome-arco-iris {
+  color: #8b5cf6 !important;
+  background-image: linear-gradient(100deg, #e11d48, #ea580c, #ca8a04, #16a34a, #0284c7, #7c3aed);
+}
+
+/* No tema claro os metálicos precisam descer de tom: o mesmo gradiente que
+   brilha sobre fundo escuro vira quase branco sobre fundo claro. */
+.light-theme {
+  .nome-dourado {
+    color: #8a6508 !important;
+    background-image: linear-gradient(100deg, #8a6508 0%, #d4a92b 45%, #6d4f06 100%);
+  }
+  .nome-prata {
+    color: #4b5563 !important;
+    background-image: linear-gradient(100deg, #4b5563 0%, #9aa3b2 45%, #3f4854 100%);
+  }
+  .nome-bronze {
+    color: #7a3f1b !important;
+    background-image: linear-gradient(100deg, #6b3517 0%, #b9713c 45%, #5c2e13 100%);
+  }
+  .nome-esmeralda {
+    color: #0b7a55 !important;
+  }
+  .nome-safira {
+    color: #1d4ed8 !important;
+  }
+  .nome-rubi {
+    color: #be123c !important;
+  }
+  .nome-ametista {
+    color: #6d28d9 !important;
+  }
+}
+
+/* Quem pede menos movimento não ganha gradiente animado — e como não há
+   animação aqui, a regra serve de lembrete para quem mexer nisto depois. */
+@media (prefers-reduced-motion: reduce) {
+  [class*='nome-'] {
+    animation: none;
+  }
+}

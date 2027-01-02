@@ -138,6 +138,11 @@
           @if (u.juiz) {
             <span class="badge">{{ i18n.t('admin.juiz') }}</span>
           }
+          @if (u.nome_estilo) {
+            <span [class]="'badge ' + classeDoNome(u.nome_estilo)">{{
+              i18n.t('nameStyle.' + u.nome_estilo)
+            }}</span>
+          }
           <span class="email">{{ u.email }}</span>
           <span class="meta">
             {{ i18n.t('admin.eventsPlayed', { n: u.events_played }) }}
@@ -343,6 +348,36 @@
                   >
                     {{ i18n.t(ficha()!.juiz ? 'admin.juizOff' : 'admin.juizOn') }}
                   </button>
+                  <!-- O estilo do nome é escolha com prévia: a cor precisa ser
+                       vista no nome da pessoa antes de valer para todo mundo. -->
+                  <span class="estilo-nome-campo">
+                    <select
+                      class="estilo-nome-select"
+                      (change)="estiloEscolhido.set($any($event.target).value)"
+                      [attr.aria-label]="i18n.t('admin.nameStyle')"
+                    >
+                      <option value="" [selected]="!estiloEscolhido()">
+                        {{ i18n.t('admin.nameStyleNone') }}
+                      </option>
+                      @for (e of estilosDeNome; track e) {
+                        <option [value]="e" [selected]="e === estiloEscolhido()">
+                          {{ i18n.t('nameStyle.' + e) }}
+                        </option>
+                      }
+                    </select>
+                    <span [class]="'estilo-nome-previa ' + classeDoNome(estiloEscolhido())">{{
+                      ficha()!.display_name
+                    }}</span>
+                    <button
+                      class="btn btn-ghost"
+                      [disabled]="
+                        decidindo() === u.id || estiloEscolhido() === (ficha()!.nome_estilo ?? '')
+                      "
+                      (click)="aplicarEstiloDeNome()"
+                    >
+                      {{ i18n.t('admin.nameStyleApply') }}
+                    </button>
+                  </span>
                 }
                 @if (ficha()!.status === 'ativa') {
                   <button

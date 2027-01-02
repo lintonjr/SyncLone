@@ -212,8 +212,12 @@ for n in Umbra Vega Wren; do body -X POST $API/events/$E6/players -H "Authorizat
 body -X POST $API/events/$E6/rounds -H "Authorization: Bearer $OT" >/dev/null; fecha $E6
 UMBRA=$(body $API/events/$E6 | jqp '[p["id"] for p in d["players"] if p["display_name"]=="Umbra"][0]')
 chk "convidado não tem conta" "$(body $API/events/$E6 | jqp '[p["user_id"] for p in d["players"] if p["id"]=="'"$UMBRA"'"][0] is None')" "True"
-chk "a busca de contas acha por nome" "$(body "$API/users/busca?q=Jogador%20Reg" -H "Authorization: Bearer $OT" | jqp 'len([u for u in d if u["email"]=="'"$PJ"'"])')" "1"
-chk "e acha por e-mail tambem" "$(body "$API/users/busca?q=$PJ" -H "Authorization: Bearer $OT" | jqp 'len(d)')" "1"
+# Nome proprio desta execucao: "Jogador Reg" se repete a cada rodada da suite, e
+# com dezenas de homonimos o teto de 8 resultados corta o desta vez — o teste
+# falhava por dado acumulado, nao por defeito da busca.
+BUSCA="busca$S@t.local"; reg "Procuravel $S" "$BUSCA"
+chk "a busca de contas acha por nome" "$(body "$API/users/busca?q=Procuravel%20$S" -H "Authorization: Bearer $OT" | jqp 'len([u for u in d if u["email"]=="'"$BUSCA"'"])')" "1"
+chk "e acha por e-mail tambem" "$(body "$API/users/busca?q=$BUSCA" -H "Authorization: Bearer $OT" | jqp 'len(d)')" "1"
 chk "uma letra nao varre a base" "$(body "$API/users/busca?q=J" -H "Authorization: Bearer $OT" | jqp 'len(d)')" "0"
 chk "jogador comum nao busca contas -> 403" "$(code "$API/users/busca?q=Jogador" -H "Authorization: Bearer $PT")" "403"
 chk "vincular convidado a uma conta -> 200" "$(code -X PUT $API/events/$E6/players/$UMBRA/link -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d "{\"email\":\"$PJ\"}")" "200"
@@ -1074,7 +1078,28 @@ chk "um aviso de torneio encerrado, nao dois" \
   "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e \
      "SELECT COUNT(*) FROM notifications WHERE user_id='$XID' AND code='notif.eventFinished';" 2>/dev/null | tr -d '\r')" "1"
 
-sec "28. Arbitragem: credencial, escala e as tres autoridades"
+sec "28. Estilo de nome concedido pelo admin"
+EAD="estiloadm$S@t.local"; EADT=$(mkadmin "$EAD" "Admin Estilo")
+EPL="estiloplay$S@t.local"; reg "Jogador Estilo" "$EPL"; EPT=$(tok "$EPL")
+EPID=$(body $API/users/me -H "Authorization: Bearer $EPT" | jqp 'd["id"]')
+
+chk "nome nasce sem estilo" "$(body $API/users/$EPID/profile | jqp 'd["user"]["nome_estilo"]')" "None"
+chk "estilo inventado -> 400" "$(body -X POST $API/admin/users/$EPID/nome-estilo -H "Authorization: Bearer $EADT" -H 'Content-Type: application/json' -d '{"estilo":"neon"}' | jqp 'd["code"]')" "api.invalidNameStyle"
+chk "cor em hexa tambem nao -> 400" "$(code -X POST $API/admin/users/$EPID/nome-estilo -H "Authorization: Bearer $EADT" -H 'Content-Type: application/json' -d '{"estilo":"#d4af37"}')" "400"
+chk "organizador nao concede estilo -> 403" "$(code -X POST $API/admin/users/$EPID/nome-estilo -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"estilo":"dourado"}')" "403"
+chk "admin concede dourado" "$(body -X POST $API/admin/users/$EPID/nome-estilo -H "Authorization: Bearer $EADT" -H 'Content-Type: application/json' -d '{"estilo":"dourado"}' | jqp 'd["nome_estilo"]')" "dourado"
+chk "o mesmo estilo de novo -> 400" "$(body -X POST $API/admin/users/$EPID/nome-estilo -H "Authorization: Bearer $EADT" -H 'Content-Type: application/json' -d '{"estilo":"dourado"}' | jqp 'd["code"]')" "api.statusUnchanged"
+chk "o estilo aparece no perfil" "$(body $API/users/$EPID/profile | jqp 'd["user"]["nome_estilo"]')" "dourado"
+chk "e fica na linha do tempo da conta" "$(docker compose exec -T mysql mysql -N -uroot -proot123 manasync -e "SELECT acao FROM user_history WHERE user_id='$EPID' ORDER BY created_at DESC LIMIT 1;" 2>/dev/null | tr -d '\r')" "nome_estilo"
+
+# E o estilo precisa chegar a quem desenha mesa: o evento leva junto do nome.
+EEST=$(body -X POST $API/events -H "Authorization: Bearer $OT" -F "name=Estilo $S" -F "game=Magic" -F "date=2026-10-01T19:00:00Z" | jqp 'd["id"]')
+body -X POST $API/events/$EEST/join -H "Authorization: Bearer $EPT" >/dev/null
+chk "e acompanha o jogador no evento" "$(body $API/events/$EEST | jqp '[p["nome_estilo"] for p in d["players"]]')" "['dourado']"
+chk "convidado sem conta fica sem estilo" "$(body -X POST $API/events/$EEST/players -H "Authorization: Bearer $OT" -H 'Content-Type: application/json' -d '{"display_name":"Convidado Estilo"}' >/dev/null; body $API/events/$EEST | jqp 'sorted(str(p["nome_estilo"]) for p in d["players"])')" "['None', 'dourado']"
+chk "limpar devolve o nome ao normal" "$(body -X POST $API/admin/users/$EPID/nome-estilo -H "Authorization: Bearer $EADT" -H 'Content-Type: application/json' -d '{"estilo":""}' | jqp 'str(d["nome_estilo"])')" "None"
+
+sec "29. Arbitragem: credencial, escala e as tres autoridades"
 # Admin proprio: $AT ja foi reaproveitado por outra secao e hoje e o avaliador.
 ADE="arbadm$S@t.local"; ADT=$(mkadmin "$ADE" "Admin Arbitragem")
 JE="juiz$S@t.local"; reg "Juiz Reg" "$JE"; JT=$(tok "$JE")

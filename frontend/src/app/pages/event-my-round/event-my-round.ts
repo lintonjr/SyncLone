@@ -5,6 +5,7 @@ import { TournamentEvent, Player, Pairing, Round } from '../../services/event';
 import { podPlayers, podPlayerResult, roundLabel, badgesDasMesas } from '../event-detail/pod-view';
 import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
 import { EMPATES, VITORIAS, OpcaoDePlacar, placarPorAssento } from '../../lib/placar';
+import { classeDoNome } from '../../lib/estilo-de-nome';
 
 /** O que o jogador logado tem pela frente na rodada corrente. */
 export interface MyRound {
@@ -36,6 +37,9 @@ export interface RoundTimer {
 })
 export class EventMyRoundComponent {
   i18n = inject(I18nService);
+
+  /** A cor do nome de quem recebeu um estilo do administrador. */
+  classeDoNome = classeDoNome;
   ev = input.required<TournamentEvent>();
   mr = input<MyRound | null>(null);
   timer = input<RoundTimer | null>(null);
@@ -64,6 +68,13 @@ export class EventMyRoundComponent {
   /** As badges de cada jogador, pelo id da inscrição que a mesa carrega. */
   private badgesDoElenco = computed(() => badgesDasMesas(this.ev()?.players));
   badgesOf = (playerId?: string | null) => this.badgesDoElenco()(playerId);
+
+  /** O estilo do nome de cada inscrição, pelo id que a mesa carrega. */
+  private estiloDoElenco = computed(
+    () => new Map((this.ev()?.players ?? []).map((p) => [p.id, p.nome_estilo ?? null])),
+  );
+  estiloDe = (playerId?: string | null) =>
+    (playerId && this.estiloDoElenco().get(playerId)) || null;
 
   podPlayers = podPlayers;
   podPlayerResult = podPlayerResult;

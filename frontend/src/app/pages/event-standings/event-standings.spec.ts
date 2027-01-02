@@ -438,4 +438,25 @@ describe('EventStandingsComponent · formatos de time', () => {
 
     expect(fixture.componentInstance.vinculando()).toBeNull();
   });
+
+  it('pinta o nome de quem tem estilo, e só o dele', async () => {
+    const fixture = montar({
+      players: [
+        umJogador({ id: 'p1', display_name: 'Isa', nome_estilo: 'dourado' }),
+        umJogador({ id: 'p2', display_name: 'Bruno' }),
+      ],
+    });
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+
+    const linhaDaIsa = [...html.querySelectorAll('tbody tr')].find((tr) =>
+      tr.textContent?.includes('Isa'),
+    );
+    const linhaDoBruno = [...html.querySelectorAll('tbody tr')].find((tr) =>
+      tr.textContent?.includes('Bruno'),
+    );
+
+    expect(linhaDaIsa?.querySelector('.nome-dourado')).toBeTruthy();
+    expect(linhaDoBruno?.querySelector('[class*="nome-"]')).toBeFalsy();
+  });
 });

@@ -117,6 +117,8 @@ export interface Player {
   user_id: string | null;
   // Preferência do titular. Nulo em convidados, que não têm conta nem perfil.
   profile_public?: number | null;
+  /** Estilo do nome concedido pelo administrador. Nulo = nome normal. */
+  nome_estilo?: string | null;
   display_name: string;
   deck_name?: string;
   status: string;

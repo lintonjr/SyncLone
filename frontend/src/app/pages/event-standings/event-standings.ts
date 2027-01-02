@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { TournamentEvent, Player, ClanStanding, EventPlayerHistory } from '../../services/event';
 import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
 import { UserSearchComponent } from '../../components/user-search/user-search';
+import { classeDoNome } from '../../lib/estilo-de-nome';
 import { ArbitragemService } from '../../services/arbitragem';
 
 /**
@@ -26,6 +27,9 @@ import { ArbitragemService } from '../../services/arbitragem';
 })
 export class EventStandingsComponent {
   i18n = inject(I18nService);
+
+  /** A cor do nome de quem recebeu um estilo do administrador. */
+  classeDoNome = classeDoNome;
   private dialog = inject(DialogService);
   private arbSvc = inject(ArbitragemService);
   ev = input.required<TournamentEvent>();

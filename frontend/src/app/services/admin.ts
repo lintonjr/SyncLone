@@ -32,6 +32,8 @@ export interface UserRow {
   avaliador?: number;
   /** Credencial de juiz: faz a pessoa aparecer na busca de quem escala arbitragem. */
   juiz?: number;
+  /** Estilo do nome concedido pelo admin. Nulo = nome normal. */
+  nome_estilo?: string | null;
   status: EstadoDaConta;
   created_at: string;
   events_played: number;
@@ -57,7 +59,16 @@ export interface UserLeague {
 
 /** Uma linha do histórico da conta: papel, nome, e-mail, senha, estado, visibilidade. */
 export interface RoleChange {
-  acao: 'papel' | 'nome' | 'email' | 'senha' | 'status' | 'visibilidade' | 'avaliador' | 'juiz';
+  acao:
+    | 'papel'
+    | 'nome'
+    | 'email'
+    | 'senha'
+    | 'status'
+    | 'visibilidade'
+    | 'avaliador'
+    | 'juiz'
+    | 'nome_estilo';
   de: string | null;
   para: string | null;
   motivo: string | null;
@@ -175,6 +186,19 @@ export class AdminService {
    * a pessoa aparecer na busca de quem organiza. Quem arbitra o quê é decidido
    * evento a evento.
    */
+  /**
+   * O estilo do nome: distinção concedida, não permissão.
+   *
+   * Vazio devolve o nome ao normal. A lista vive em `lib/estilo-de-nome.ts`, e
+   * quem valida é o servidor.
+   */
+  definirEstiloDeNome(id: string, estilo: string, reason = '') {
+    return this.http.post<{ id: string; nome_estilo: string | null }>(
+      `${this.API}/users/${id}/nome-estilo`,
+      { estilo, reason },
+    );
+  }
+
   marcarJuiz(id: string, juiz: boolean, reason = '') {
     return this.http.post<{ id: string; juiz: number }>(`${this.API}/users/${id}/juiz`, {
       juiz,

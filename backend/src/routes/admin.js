@@ -5,6 +5,7 @@ const requireAdmin = require('../middleware/requireAdmin');
 const validate = require('../middleware/validate');
 const schemas = require('../schemas');
 const { HttpError, asyncHandler } = require('../lib/http');
+const { estiloValido, normalizarEstilo } = require('../lib/estilosDeNome');
 const { notifyUsers } = require('../services/notify');
 const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
@@ -173,7 +174,7 @@ router.get('/users', asyncHandler(async (req, res) => {
 
   const [linhas, total] = await Promise.all([
     db.query(
-      `SELECT u.id, u.display_name, u.email, u.role, u.avaliador, u.juiz, u.status, u.created_at,
+      `SELECT u.id, u.display_name, u.email, u.role, u.avaliador, u.juiz, u.nome_estilo, u.status, u.created_at,
               (SELECT COUNT(*) FROM event_players ep WHERE ep.user_id = u.id) AS events_played,
               (SELECT COUNT(*) FROM events e WHERE e.owner_id = u.id) AS events_owned,
               (SELECT COUNT(*) FROM leagues l WHERE l.owner_id = u.id) AS leagues_owned,
@@ -202,6 +203,7 @@ router.get('/users/:id', asyncHandler(async (req, res) => {
             u.must_change_password,
             u.avaliador,
             u.juiz,
+            u.nome_estilo,
             (SELECT COUNT(*) FROM event_players ep WHERE ep.user_id = u.id) AS events_played,
             (SELECT COUNT(*) FROM events e WHERE e.owner_id = u.id) AS events_owned
      FROM users u WHERE u.id = ?`,
@@ -408,6 +410,38 @@ router.post('/users/:id/juiz', validate(schemas.marcarJuiz), asyncHandler(async 
   });
 
   res.json({ id: alvo.id, juiz: valor });
+}));
+
+/**
+ * O estilo do nome: a distinção que o administrador concede.
+ *
+ * Não é permissão nem conquista calculada — é enfeite dado, como a badge, e por
+ * isso mora na conta. Mandar vazio devolve o nome ao normal.
+ *
+ * A lista é fechada de propósito (ver `lib/estilosDeNome.js`): cor escolhida à
+ * mão some num dos dois temas, e cada pessoa com um tom próprio transforma
+ * "acertar o contraste" numa caçada a valores soltos.
+ */
+router.post('/users/:id/nome-estilo', validate(schemas.definirEstiloDeNome), asyncHandler(async (req, res) => {
+  const alvo = await db.get('SELECT * FROM users WHERE id = ?', [req.params.id]);
+  barrar(impedimentoParaEditar({ alvo, autorId: req.user.id }));
+
+  if (!estiloValido(req.body.estilo)) barrar('api.invalidNameStyle');
+  const estilo = normalizarEstilo(req.body.estilo);
+  if ((alvo.nome_estilo ?? null) === estilo) barrar('api.statusUnchanged');
+
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE users SET nome_estilo = ? WHERE id = ?', [estilo, alvo.id]);
+    await registrar(tx, {
+      usuario: alvo.id, acao: 'nome_estilo',
+      de: alvo.nome_estilo ?? 'nenhum', para: estilo ?? 'nenhum',
+      autor: req.user.id, motivo: req.body.reason ?? null,
+    });
+    await notifyUsers(tx, [alvo.id], estilo ? 'notif.estiloDeNomeDado' : 'notif.estiloDeNomeRetirado',
+      estilo ? { estilo } : null);
+  });
+
+  res.json({ id: alvo.id, nome_estilo: estilo });
 }));
 
 /**

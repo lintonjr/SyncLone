@@ -31,7 +31,7 @@
         @for (player of podPlayers(mr()!.pairing); track player.id) {
           <div class="pod-matchup-row" [class.is-me]="player.id === mr()!.myPlayer.id">
             <div class="pod-avatar">{{ player.name.charAt(0) }}</div>
-            <span class="pod-matchup-name"
+            <span [class]="'pod-matchup-name ' + classeDoNome(estiloDe(player.id))"
               >{{ player.name }}<app-badge-strip [badges]="badgesOf(player.id)"
             /></span>
             @if (player.id === mr()!.myPlayer.id) {
@@ -55,7 +55,7 @@
         <div class="player-side" [class.is-me]="mr()!.pairing.player1_id === mr()!.myPlayer.id">
           <div class="player-avatar">{{ mr()!.pairing.p1_name?.charAt(0) }}</div>
           <div class="player-info">
-            <span class="player-label"
+            <span [class]="'player-label ' + classeDoNome(estiloDe(mr()!.pairing.player1_id))"
               >{{ mr()!.pairing.p1_name }}
               <app-badge-strip [badges]="badgesOf(mr()!.pairing.player1_id)"
             /></span>
@@ -68,7 +68,7 @@
         <div class="player-side" [class.is-me]="mr()!.pairing.player2_id === mr()!.myPlayer.id">
           <div class="player-avatar">{{ (mr()!.pairing.p2_name || 'B').charAt(0) }}</div>
           <div class="player-info">
-            <span class="player-label"
+            <span [class]="'player-label ' + classeDoNome(estiloDe(mr()!.pairing.player2_id))"
               >{{ mr()!.pairing.p2_name || i18n.t('common.bye') }}
               <app-badge-strip [badges]="badgesOf(mr()!.pairing.player2_id)"
             /></span>

@@ -68,6 +68,8 @@ export interface PlayerProfile {
     display_name: string;
     role: string;
     profile_public: number;
+    /** Estilo do nome concedido pelo administrador. Nulo = nome normal. */
+    nome_estilo?: string | null;
     created_at: string;
   };
   totals: ProfileTotals;

@@ -11,6 +11,7 @@ import {
   badgesDasMesas,
 } from '../event-detail/pod-view';
 import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
+import { classeDoNome } from '../../lib/estilo-de-nome';
 
 /** Uma rodada com as suas mesas, como o histórico as exibe. */
 export type RoundWithPairings = Round & { pairings: Pairing[] };
@@ -30,6 +31,9 @@ export type RoundWithPairings = Round & { pairings: Pairing[] };
 })
 export class EventResultsComponent {
   i18n = inject(I18nService);
+
+  /** A cor do nome de quem recebeu um estilo do administrador. */
+  classeDoNome = classeDoNome;
   ev = input.required<TournamentEvent>();
   isOwner = input(false);
   actionLoading = input(false);
@@ -52,6 +56,13 @@ export class EventResultsComponent {
   /** As badges de cada jogador, pelo id da inscrição que a mesa carrega. */
   private badgesDoElenco = computed(() => badgesDasMesas(this.ev()?.players));
   badgesOf = (playerId?: string | null) => this.badgesDoElenco()(playerId);
+
+  /** O estilo do nome de cada inscrição, pelo id que a mesa carrega. */
+  private estiloDoElenco = computed(
+    () => new Map((this.ev()?.players ?? []).map((p) => [p.id, p.nome_estilo ?? null])),
+  );
+  estiloDe = (playerId?: string | null) =>
+    (playerId && this.estiloDoElenco().get(playerId)) || null;
 
   /**
    * Rodadas recolhidas, por id.

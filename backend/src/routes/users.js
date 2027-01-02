@@ -279,7 +279,7 @@ router.put('/me/badges/:id', auth, validate(schemas.badgeVisibility), asyncHandl
  */
 router.get('/:id/profile', limitePerfil, optionalAuth, asyncHandler(async (req, res) => {
   const user = await db.get(
-    'SELECT id, display_name, role, profile_public, created_at FROM users WHERE id = ?',
+    'SELECT id, display_name, role, profile_public, nome_estilo, created_at FROM users WHERE id = ?',
     [req.params.id]
   );
   if (!user) throw new HttpError(404, 'User not found', 'api.userNotFound');

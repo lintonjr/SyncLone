@@ -225,6 +225,13 @@ const schemas = {
     reason: blank(z.string().trim().max(1000).optional()),
   }),
 
+  // O estilo é conferido na rota contra a lista de lib/estilosDeNome.js; aqui só
+  // o formato. String vazia é "sem estilo", e vira nulo no banco.
+  definirEstiloDeNome: z.object({
+    estilo: z.union([z.string().trim().max(20), z.null()]),
+    reason: blank(z.string().trim().max(1000).optional()),
+  }),
+
   // --- Arbitragem ---
 
   escalarJuiz: z.object({

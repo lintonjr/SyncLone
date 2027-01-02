@@ -71,9 +71,9 @@ router.get('/:id', asyncHandler(async (req, res) => {
 
   // user_id -> { user_id, display_name, points, wins, losses, draws, ... }
   const totals = new Map();
-  const linha = (userId, displayName) => {
+  const linha = (userId, displayName, nomeEstilo = null) => {
     const cur = totals.get(userId) ?? {
-      user_id: userId, display_name: displayName,
+      user_id: userId, display_name: displayName, nome_estilo: nomeEstilo,
       points: 0, wins: 0, losses: 0, draws: 0,
       // Torneios cuja pontuação de mesa entrou na conta — inclusive os que a
       // pessoa não terminou, porque as mesas que ela jogou aconteceram.
@@ -87,8 +87,8 @@ router.get('/:id', asyncHandler(async (req, res) => {
   };
 
   /** A pontuação de mesa de um torneio. Vale para quem jogou, tenha terminado ou não. */
-  const bump = (userId, displayName, { points, wins, losses, draws }) => {
-    const cur = linha(userId, displayName);
+  const bump = (userId, displayName, { points, wins, losses, draws, nome_estilo: nomeEstilo }) => {
+    const cur = linha(userId, displayName, nomeEstilo ?? null);
     cur.points += points;
     cur.wins += wins;
     cur.losses += losses;
@@ -105,8 +105,8 @@ router.get('/:id', asyncHandler(async (req, res) => {
    * idêntica à de antes nas ligas que não usam o recurso: sem bônus, quem se
    * inscreveu e não jogou não ganha linha nenhuma.
    */
-  const bonificar = (userId, displayName) => {
-    const cur = linha(userId, displayName);
+  const bonificar = (userId, displayName, nomeEstilo = null) => {
+    const cur = linha(userId, displayName, nomeEstilo);
     cur.events_bonus += 1;
     cur.bonus += pontosExtra;
   };
@@ -121,7 +121,12 @@ router.get('/:id', asyncHandler(async (req, res) => {
   // é descartado só na hora de somar, porque é ali que a restrição vale — um
   // convidado avulso não pode ser correlacionado entre torneios diferentes.
   const allPlayers = eventIds.length
-    ? await db.query(`SELECT * FROM event_players WHERE event_id IN (${placeholders})`, eventIds)
+    ? await db.query(
+        `SELECT ep.*, u.nome_estilo FROM event_players ep
+         LEFT JOIN users u ON u.id = ep.user_id
+         WHERE ep.event_id IN (${placeholders})`,
+        eventIds
+      )
     : [];
 
   // A pontuação de liga sai sempre das mesas confirmadas, nunca de um total
@@ -191,7 +196,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
       // creditar entre eventos diferentes — nem pontos, nem bônus.
       if (!p.user_id) continue;
 
-      if (pontosExtra > 0) bonificar(p.user_id, p.display_name);
+      if (pontosExtra > 0) bonificar(p.user_id, p.display_name, p.nome_estilo ?? null);
 
       // Quem saiu leva os pontos que fez até sair.
       //

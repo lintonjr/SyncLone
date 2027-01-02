@@ -195,12 +195,14 @@
                 @if (temPerfil(player)) {
                   <a
                     [routerLink]="['/player', player.user_id]"
-                    class="player-name player-link"
+                    [class]="'player-name player-link ' + classeDoNome(player.nome_estilo)"
                     [title]="i18n.t('profilePub.viewProfile', { nome: player.display_name })"
                     >{{ player.display_name }}</a
                   >
                 } @else {
-                  <span class="player-name">{{ player.display_name }}</span>
+                  <span [class]="'player-name ' + classeDoNome(player.nome_estilo)">{{
+                    player.display_name
+                  }}</span>
                   @if (isOwner() && !player.user_id) {
                     <button
                       class="link-guest-btn"

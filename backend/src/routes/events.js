@@ -478,7 +478,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
   // Convidados vêm com NULL, que a tela já trata como "sem perfil".
   const players = await db.query(
     `SELECT ep.*, COALESCE(u.display_name, ep.display_name) AS display_name,
-            u.profile_public
+            u.profile_public, u.nome_estilo
      FROM event_players ep LEFT JOIN users u ON u.id = ep.user_id
      WHERE ep.event_id = ? ORDER BY ep.joined_at`,
     [req.params.id]

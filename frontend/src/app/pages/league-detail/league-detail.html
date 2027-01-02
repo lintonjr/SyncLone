@@ -65,7 +65,9 @@
                     {{ i + 1 }}
                   }
                 </td>
-                <td>{{ s.display_name }}</td>
+                <td>
+                  <span [class]="classeDoNome(s.nome_estilo)">{{ s.display_name }}</span>
+                </td>
                 <td data-rotulo="Eventos">{{ s.events_played }}</td>
                 <td data-rotulo="W">{{ s.wins }}</td>
                 <td data-rotulo="L">{{ s.losses }}</td>

@@ -13,6 +13,7 @@ import { DataEventoPipe } from '../../lib/data-evento.pipe';
 import { AuthService } from '../../services/auth';
 import { DialogService } from '../../services/dialog';
 import { I18nService, mensagemDeErro } from '../../i18n/i18n';
+import { ESTILOS_DE_NOME, classeDoNome } from '../../lib/estilo-de-nome';
 
 /**
  * A mesa do dono da plataforma: quem pediu para organizar, e quem já organiza.
@@ -127,6 +128,9 @@ export class AdminComponent implements OnInit {
         this.ficha.set(d);
         this.editNome.set(d.display_name);
         this.editEmail.set(d.email);
+        // O seletor abre no estilo que a pessoa já tem: assim o botão só
+        // habilita quando há mudança de verdade, e a prévia não mente.
+        this.estiloEscolhido.set(d.nome_estilo ?? '');
       },
       error: (err) => this.error.set(mensagemDeErro(this.i18n, err)),
     });
@@ -158,6 +162,34 @@ export class AdminComponent implements OnInit {
     if (!f) return;
     this.decidindo.set(f.id);
     this.svc.marcarAvaliador(f.id, !f.avaliador).subscribe({
+      next: () => {
+        this.decidindo.set(null);
+        this.recarregarFicha(f.id);
+      },
+      error: (err) => {
+        this.error.set(mensagemDeErro(this.i18n, err));
+        this.decidindo.set(null);
+      },
+    });
+  }
+
+  /** Os estilos de nome oferecidos, mais o "sem estilo" que devolve ao normal. */
+  readonly estilosDeNome = ESTILOS_DE_NOME;
+  classeDoNome = classeDoNome;
+
+  /**
+   * O estilo escolhido no seletor, antes de aplicar.
+   *
+   * Separado do que está gravado para a prévia mostrar como o nome vai ficar —
+   * aplicar uma cor sem ver é o jeito de descobrir que ela some no tema claro.
+   */
+  estiloEscolhido = signal<string>('');
+
+  aplicarEstiloDeNome() {
+    const f = this.ficha();
+    if (!f) return;
+    this.decidindo.set(f.id);
+    this.svc.definirEstiloDeNome(f.id, this.estiloEscolhido()).subscribe({
       next: () => {
         this.decidindo.set(null);
         this.recarregarFicha(f.id);
@@ -271,7 +303,29 @@ export class AdminComponent implements OnInit {
   }
 
   private recarregarFicha(id: string) {
-    this.svc.userDetail(id).subscribe({ next: (d) => this.ficha.set(d) });
+    this.svc.userDetail(id).subscribe({
+      next: (d) => {
+        this.ficha.set(d);
+        // A linha da lista mostra os mesmos campos da ficha: sem isto o crachá e
+        // o papel continuam com o valor antigo até recarregar a página.
+        this.usuarios.update((lista) =>
+          lista.map((x) =>
+            x.id === id
+              ? {
+                  ...x,
+                  display_name: d.display_name,
+                  email: d.email,
+                  role: d.role,
+                  status: d.status,
+                  avaliador: d.avaliador,
+                  juiz: d.juiz,
+                  nome_estilo: d.nome_estilo,
+                }
+              : x,
+          ),
+        );
+      },
+    });
   }
 
   /** Ligas que ainda cabem: as que a pessoa não é dona nem já está no time. */

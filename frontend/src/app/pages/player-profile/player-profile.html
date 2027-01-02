@@ -14,7 +14,9 @@
       <div class="avatar-lg">{{ p.user.display_name.charAt(0) }}</div>
       <div class="profile-id">
         <div class="name-row">
-          <h1 class="profile-name">{{ p.user.display_name }}</h1>
+          <h1 [class]="'profile-name ' + classeDoNome(p.user.nome_estilo)">
+            {{ p.user.display_name }}
+          </h1>
           @if (badgesNaLinha().length) {
             <span class="badge-strip">
               @for (b of badgesNaLinha(); track b.id) {

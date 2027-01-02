@@ -7,6 +7,7 @@ import { LeagueService, LeagueDetail, LeagueOrganizer } from '../../services/lea
 import { formatarAproveitamento } from '../../lib/retrospecto';
 import { AuthService } from '../../services/auth';
 import { EventRowComponent } from '../../components/event-row/event-row';
+import { classeDoNome } from '../../lib/estilo-de-nome';
 
 @Component({
   selector: 'app-league-detail',
@@ -16,6 +17,9 @@ import { EventRowComponent } from '../../components/event-row/event-row';
 })
 export class LeagueDetailComponent implements OnInit {
   i18n = inject(I18nService);
+
+  /** A cor do nome de quem recebeu um estilo do administrador. */
+  classeDoNome = classeDoNome;
   private dialog = inject(DialogService);
   id = input<string>('');
   private leagueSvc = inject(LeagueService);

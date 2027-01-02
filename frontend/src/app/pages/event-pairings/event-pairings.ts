@@ -16,6 +16,7 @@ import { RoundTimer } from '../event-my-round/event-my-round';
 import { BadgeStripComponent } from '../../components/badge-strip/badge-strip';
 import { JudgePanelComponent, PedidoDePenalidade } from '../../components/judge-panel/judge-panel';
 import { RegistroDeArbitragem } from '../../services/arbitragem';
+import { classeDoNome } from '../../lib/estilo-de-nome';
 
 /** O recorte das mesas por resultado. */
 export type FiltroDeMesa = 'todas' | 'sem' | 'com';
@@ -54,6 +55,9 @@ export interface CurrentRound {
 })
 export class EventPairingsComponent {
   i18n = inject(I18nService);
+
+  /** A cor do nome de quem recebeu um estilo do administrador. */
+  classeDoNome = classeDoNome;
   ev = input.required<TournamentEvent>();
   isOwner = input(false);
   actionLoading = input(false);
@@ -103,6 +107,13 @@ export class EventPairingsComponent {
   /** As badges de cada jogador, pelo id da inscrição que a mesa carrega. */
   private badgesDoElenco = computed(() => badgesDasMesas(this.ev()?.players));
   badgesOf = (playerId?: string | null) => this.badgesDoElenco()(playerId);
+
+  /** O estilo do nome de cada inscrição, pelo id que a mesa carrega. */
+  private estiloDoElenco = computed(
+    () => new Map((this.ev()?.players ?? []).map((p) => [p.id, p.nome_estilo ?? null])),
+  );
+  estiloDe = (playerId?: string | null) =>
+    (playerId && this.estiloDoElenco().get(playerId)) || null;
 
   clanIndex(playerId: string | undefined | null): number {
     const clans = this.ev()?.clans ?? [];
